@@ -2,9 +2,11 @@ import asyncio
 import json
 import logging
 import hashlib
+from contextvars import ContextVar
 from contextlib import asynccontextmanager
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
+import shutil
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
@@ -16,6 +18,7 @@ from app.config import ROOT, get_settings
 from app.models import Profile, ProfileUpdate, Job, Analysis, DiscoverRequest, ApplicationAnswers
 from app.services.gemini import Gemini, AIError
 from app.services.store import Store, now
+from app.services.persistence import BlobWorkspace, WorkspaceBusy
 from app.services.pdf import read_pdf, create_pdf, PDFError
 from app.services.export import resume_text, resume_docx
 from app.services.scoring import SCORING_VERSION, coverage, profile_text, readability
@@ -24,15 +27,26 @@ from app.services.content import clean_profile
 from app.sources import available_logos, logo_url
 
 MAX_UPLOAD = 10 * 1024 * 1024
+MAX_UPLOAD_CHUNK = 3 * 1024 * 1024
 
 
 def create_app(settings=None, ai=None):
     settings = (settings or get_settings()).prepare()
     store = Store(settings.data_dir)
     gemini = ai or Gemini(settings)
+    workspace = BlobWorkspace(settings.data_dir)
+    active_store = ContextVar('careerlens_store', default=store)
+    active_data_dir = ContextVar('careerlens_data_dir', default=settings.data_dir)
+
+    class RequestStore:
+        def __getattr__(self, name):
+            return getattr(active_store.get(), name)
+
+    request_store = RequestStore()
+    store = request_store
 
     app = FastAPI(title='CareerLens', version='1.0.0', docs_url='/api/docs', redoc_url=None)
-    app.state.store = store
+    app.state.store = request_store
     app.state.gemini = gemini
     app.state.ai_lock = asyncio.Lock()
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=['localhost', '127.0.0.1', '[::1]', 'testserver', '*.vercel.app'])
@@ -46,10 +60,12 @@ def create_app(settings=None, ai=None):
 
     @app.middleware('http')
     async def local_security(request: Request, call_next):
+        workspace_lease = None
+        store_context = data_context = None
         if request.method in ('POST', 'PUT', 'PATCH', 'DELETE'):
             origin = request.headers.get('origin')
             if origin and origin != str(request.base_url).rstrip('/'):
-                return JSONResponse({'detail': 'Cross-origin writes are disabled for this local application.'}, status_code=403)
+                return JSONResponse({'detail': 'Cross-origin writes are disabled.'}, status_code=403)
         if firebase_enabled and request.url.path.startswith('/api/') and request.url.path not in public_api:
             header = request.headers.get('authorization', '')
             token = header[7:].strip() if header.lower().startswith('bearer ') else ''
@@ -61,7 +77,41 @@ def create_app(settings=None, ai=None):
                 return JSONResponse({'detail': 'Your sign-in expired or is not valid. Sign in again.'}, status_code=401)
             request.state.user = {'uid': claims.get('user_id') or claims.get('sub', ''),
                                   'email': claims.get('email', ''), 'name': claims.get('name', '')}
-        response = await call_next(request)
+        if workspace.enabled and firebase_enabled and getattr(request.state, 'user', None):
+            uid = request.state.user.get('uid')
+            if not uid:
+                return JSONResponse({'detail': 'Your account could not be identified. Sign in again.'}, status_code=401)
+            account, directory = workspace.directory(uid)
+            try:
+                workspace_lease = await workspace.acquire(account)
+                await workspace.restore(account, directory)
+                store_context = active_store.set(Store(directory))
+                data_context = active_data_dir.set(directory)
+            except WorkspaceBusy as exc:
+                if workspace_lease:
+                    await workspace.release(workspace_lease)
+                return JSONResponse({'detail': str(exc)}, status_code=409, headers={'Retry-After': '2'})
+            except Exception:
+                logging.exception('Could not load the durable CareerLens workspace')
+                if workspace_lease:
+                    await workspace.release(workspace_lease)
+                return JSONResponse({'detail': 'Your saved workspace could not be loaded. Please retry shortly.'}, status_code=503)
+        try:
+            response = await call_next(request)
+            if workspace_lease and request.method in ('POST', 'PUT', 'PATCH', 'DELETE') and response.status_code < 500:
+                account, directory = workspace.directory(request.state.user['uid'])
+                try:
+                    await workspace.save(account, directory)
+                except Exception:
+                    logging.exception('Could not save the durable CareerLens workspace')
+                    return JSONResponse({'detail': 'Your workspace could not be saved. Please retry; no success was recorded.'}, status_code=503)
+        finally:
+            if data_context is not None:
+                active_data_dir.reset(data_context)
+            if store_context is not None:
+                active_store.reset(store_context)
+            if workspace_lease:
+                await workspace.release(workspace_lease)
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['Referrer-Policy'] = 'no-referrer'
         response.headers['X-Frame-Options'] = 'SAMEORIGIN'
@@ -124,7 +174,7 @@ def create_app(settings=None, ai=None):
 
     @app.get('/api/health')
     def health():
-        return {'status': 'ok', 'gemini_configured': bool(settings.gemini_keys()), 'key_count': len(settings.gemini_keys()), 'model': settings.gemini_model}
+        return {'status': 'ok'}
 
     @app.get('/api/auth/config')
     def auth_config():
@@ -144,31 +194,64 @@ def create_app(settings=None, ai=None):
                 'history': [public_record(r) for r in history],
                 'saved_jobs': [{**j, 'logo_url': logo_url(j.get('company', ''), j.get('board'))} for j in store.saved_jobs()],
                 'logos': available_logos(),
-                'gemini_configured': bool(settings.gemini_keys()), 'model': settings.gemini_model,
                 'sources': {'greenhouse': settings.greenhouse_boards, 'lever': settings.lever_boards,
                             'ashby': settings.ashby_boards, 'workable': settings.workable_boards},
                 'auth': {'enabled': firebase_enabled, 'user': getattr(request.state, 'user', None)},
                 'scoring_version': SCORING_VERSION}
 
-    @app.post('/api/resume')
-    async def upload_resume(file: UploadFile = File(...), preferred_role: str = Form(...)):
+    async def process_resume(data, preferred_role):
         idle_required()
         role = preferred_role.strip()
         if not 2 <= len(role) <= 150:
             raise HTTPException(422, 'Enter a preferred role between 2 and 150 characters.')
-        data = await file.read(MAX_UPLOAD + 1)
-        await file.close()
         if len(data) > MAX_UPLOAD:
             raise HTTPException(413, 'The resume must be 10 MB or smaller.')
         original_text, _ = await run_in_threadpool(read_pdf, data)
         idle_required()
         async with app.state.ai_lock:
             profile = clean_profile(await run_in_threadpool(gemini.extract, data))
-            upload_path = settings.data_dir / 'uploads' / f'{uuid4().hex}.pdf'
+            upload_path = active_data_dir.get() / 'uploads' / f'{uuid4().hex}.pdf'
             upload_path.write_bytes(data)
             store.save_candidate(profile.model_dump(), role, upload_path, original_text)
         return {'profile': profile.model_dump(), 'preferred_role': role,
                 'message': 'Resume extracted and saved. Review and confirm your profile next.'}
+
+    @app.post('/api/resume')
+    async def upload_resume(file: UploadFile = File(...), preferred_role: str = Form(...)):
+        data = await file.read(MAX_UPLOAD + 1)
+        await file.close()
+        return await process_resume(data, preferred_role)
+
+    @app.post('/api/resume/chunks')
+    async def upload_resume_chunk(file: UploadFile = File(...), upload_id: str = Form(...),
+                                  part_index: int = Form(...), part_count: int = Form(...),
+                                  preferred_role: str = Form(...)):
+        idle_required()
+        try:
+            safe_id = UUID(upload_id).hex
+        except ValueError:
+            raise HTTPException(422, 'This upload session is invalid. Choose the PDF again.') from None
+        if not 1 <= part_count <= 4 or not 0 <= part_index < part_count:
+            raise HTTPException(422, 'This upload part is invalid. Choose the PDF again.')
+        part = await file.read(MAX_UPLOAD_CHUNK + 1)
+        await file.close()
+        if len(part) > MAX_UPLOAD_CHUNK:
+            raise HTTPException(413, 'Upload parts must be 3 MB or smaller. Choose the PDF again.')
+        folder = active_data_dir.get() / 'uploads' / '.chunks' / safe_id
+        folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+        (folder / f'{part_index}.part').write_bytes(part)
+        parts = [folder / f'{index}.part' for index in range(part_count)]
+        if not all(path.is_file() for path in parts):
+            return {'complete': False, 'received': sum(path.is_file() for path in parts), 'total': part_count}
+        data = b''.join(path.read_bytes() for path in parts)
+        if len(data) > MAX_UPLOAD:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise HTTPException(413, 'The resume must be 10 MB or smaller.')
+        try:
+            result = await process_resume(data, preferred_role)
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+        return {**result, 'complete': True}
 
     @app.put('/api/profile')
     async def update_profile(payload: ProfileUpdate):
@@ -189,7 +272,8 @@ def create_app(settings=None, ai=None):
         path = Path(candidate['upload_path'])
         if not path.is_file():
             raise HTTPException(404, 'The original PDF is missing. Upload it again.')
-        return FileResponse(path, media_type='application/pdf', filename='original-resume.pdf', content_disposition_type='inline')
+        return Response(path.read_bytes(), media_type='application/pdf',
+                        headers={'Content-Disposition': 'inline; filename="original-resume.pdf"'})
 
     @app.post('/api/jobs/discover')
     async def discover_jobs(payload: DiscoverRequest):
@@ -228,7 +312,7 @@ def create_app(settings=None, ai=None):
                         await run_in_threadpool(gemini.analyse, profile, job))
             tailored, order, changes, verified = await run_in_threadpool(gemini.tailor, profile, job, analysis)
             record_id = uuid4().hex
-            tailored_path = settings.data_dir / 'resumes' / f'{record_id}.pdf'
+            tailored_path = active_data_dir.get() / 'resumes' / f'{record_id}.pdf'
             try:
                 tailored_text, pdf_meta = await run_in_threadpool(create_pdf, tailored, tailored_path, order)
                 # Native PDF text is the original baseline; scanned PDFs use the saved transcription.
@@ -277,10 +361,12 @@ def create_app(settings=None, ai=None):
         record = assessment_required(record_id)
         path = Path(record['original_path'] if original else record['tailored_path'])
         if not path.is_file():
-            raise HTTPException(404, 'This saved PDF is missing from the local data directory.')
+            raise HTTPException(404, 'This saved PDF is missing from your workspace. Try again or upload the original PDF again.')
         label = 'original' if original else 'tailored'
-        return FileResponse(path, media_type='application/pdf', filename=f'careerlens-{label}-{record_id[:8]}.pdf',
-                            content_disposition_type='inline' if inline else 'attachment')
+        disposition = 'inline' if inline else 'attachment'
+        filename = f'careerlens-{label}-{record_id[:8]}.pdf'
+        return Response(path.read_bytes(), media_type='application/pdf',
+                        headers={'Content-Disposition': f'{disposition}; filename="{filename}"'})
 
     @app.get('/api/history/{record_id}/export')
     def export_resume(record_id: str, format: str = 'txt'):

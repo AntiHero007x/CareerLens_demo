@@ -107,9 +107,24 @@ async function api(path, options={}) {
     return data;
   } catch(e) {
     if(e.name==='AbortError') throw new Error('This operation took too long. Check your connection and try again.');
-    if(e instanceof TypeError) throw new Error('The local server is unreachable. Check that CareerLens is running.');
+    if(e instanceof TypeError) throw new Error('CareerLens could not be reached. Check your connection and try again.');
     throw e;
   } finally {clearTimeout(timeout);}
+}
+async function uploadResumeInChunks(file, preferredRole){
+  const chunkSize=3*1024*1024,total=Math.ceil(file.size/chunkSize),uploadId=crypto.randomUUID();
+  let result=null;
+  for(let partIndex=0;partIndex<total;partIndex++){
+    const start=partIndex*chunkSize,part=file.slice(start,Math.min(file.size,start+chunkSize));
+    const body=new FormData();body.append('file',part,`resume-part-${partIndex+1}.bin`);
+    body.append('upload_id',uploadId);body.append('part_index',String(partIndex));
+    body.append('part_count',String(total));body.append('preferred_role',preferredRole);
+    const progress=$('#upload-progress');
+    if(progress)progress.innerHTML=`<div class="upload-busy" role="status"><span class="spinner"></span><div>Uploading resume · part ${partIndex+1} of ${total}<small>Your original 10 MB upload limit is supported.</small></div></div>`;
+    result=await api('/api/resume/chunks',{method:'POST',body});
+  }
+  if(!result?.complete)throw new Error('The resume upload was incomplete. Please choose the PDF again.');
+  return result;
 }
 
 let toastTimer;
@@ -162,29 +177,22 @@ async function copyValue(text, message='Copied to clipboard.'){
     const host=$('#job-panel-layer:not([hidden]) #job-panel')||document.body;
     const ta=document.createElement('textarea');
     ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
-    host.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();
+    host.appendChild(ta);ta.select();const copied=document.execCommand('copy');ta.remove();
     if(prev&&document.contains(prev))prev.focus({preventScroll:true});
+    if(!copied){toast('Could not copy the link. Select and copy it from the page.',true);return false;}
   }
-  toast(message);
+  toast(message);return true;
 }
-function openKeyStatus(){
-  const h=state.health||{gemini_configured:state.configured,key_count:state.configured?1:0,model:state.model};
-  const ok=!!h.gemini_configured;
-  modal.className='';
-  $('#modal-content').innerHTML=`<div class="modal-head"><div><div class="eyebrow">SETTINGS</div><h2 id="modal-title">Gemini connection.</h2><p>CareerLens uses your own Gemini API key. Keys stay in the local <code>.env</code> file and are never shown in the browser.</p></div><button class="icon-button" data-action="close-modal" aria-label="Close key status">${icon('close')}</button></div><div class="modal-body"><div class="key-rows"><div><span>Status</span><strong>${ok?badge('Ready','green'):badge('No API key','amber')}</strong></div><div><span>Model</span><strong>${esc(h.model||state.model||'Not set')}</strong></div><div><span>Active keys</span><strong>${Number(h.key_count)||0}</strong></div></div>${ok?notice(h.key_count>1?`${h.key_count} keys are ready. If one key hits its limit, the app tries the next key.`:'The key is ready. Free tier limits apply per Google Cloud project. If you hit a limit, wait a minute or add another key.',''):notice('No key found. Add GEMINI_API_KEY to .env, then restart the server. Get a free key at aistudio.google.com/api-keys.','warning')}<p class="plain-note">To add more keys, put them in GEMINI_API_KEYS separated by commas (for example <code>key1,key2</code>). Restart the server after you change .env.</p><div class="form-actions"><button class="button button-primary" data-action="close-modal">Close</button></div></div>`;
-  if(!modal.open)modal.showModal();
-}
-
 function setSidebar() {
   const authUser=window.CareerLensAuth?.user;
   const name=state.candidate?.profile.name||authUser?.name;
   $('#sidebar-name').textContent=name||'Your workspace';$('#avatar').textContent=initials(name||'Your workspace');
-  const sub=$('#sidebar-sub');if(sub)sub.textContent=authUser?.email?`${authUser.email} · ${authUser.provider||'Google'}`:'Personal account · local';
+  const sub=$('#sidebar-sub');if(sub)sub.textContent=authUser?.email?`${authUser.email} · ${authUser.provider||'Google'}`:'Personal workspace';
   const signout=$('#signout-btn');if(signout)signout.hidden=!window.CareerLensAuth?.enabled;
-  const keyCount=Number(state.health?.key_count)||0;
-  $('#connection').innerHTML=`<span class="live-dot"></span>${state.configured?`Gemini ready${keyCount>1?` · ${keyCount} keys`:''}`:'No API key'}`;
-  $('#connection').classList.toggle('needs-key',!state.configured);
-  $('#connection').title=state.configured?`Gemini ready · ${state.model}${keyCount?` · ${keyCount} key${keyCount>1?'s':''}`:''}. Click for details.`:'No Gemini API key. Click for setup steps.';
+  const servicesReady=state.health?.status==='ok';
+  $('#connection').innerHTML=`<span class="live-dot"></span>${servicesReady?'Workspace ready':'Reconnecting'}`;
+  $('#connection').classList.toggle('needs-key',!servicesReady);
+  $('#connection').title=servicesReady?'Workspace services are available.':'Reconnecting to workspace services.';
   const count=$('#job-count');count.hidden=!state.jobs.length;count.textContent=state.jobs.length;
 }
 function updateSidebarAccess(){const hidden=window.matchMedia('(max-width:760px)').matches&&!$('#sidebar').classList.contains('open');$('#sidebar').inert=hidden;$('#sidebar').setAttribute('aria-hidden',String(hidden));}
@@ -392,7 +400,7 @@ function renderWelcome() {
   const faqs=[
     ['Does CareerLens invent experience to raise my match score?','No. Every suggested rewrite is verified independently against your saved profile. Names, dates, and metrics stay locked, and missing requirements remain visible as gaps.'],
     ['Where do the live job listings come from?','Listings are fetched directly from public Greenhouse, Lever, Ashby, and Workable career boards with zero third-party aggregator clutter.'],
-    ['Does anything leave my computer?','Your parsed profile, saved roles, and tailored drafts stay in a local SQLite database using your own .env Gemini API keys. Nothing is sent to employers automatically.'],
+    ['How is my resume handled?','CareerLens sends the PDF to Gemini to extract its contents, then saves your profile, uploaded PDF, and prepared versions in private account storage. Nothing is sent to employers automatically.'],
     ['What formats can I export?','Generate a single-column A4 text-extractable PDF, or export tailored versions as Word (.docx) and plain text (.txt).'],
   ];
   const sketches=[
@@ -418,7 +426,7 @@ function renderWelcome() {
       <span class="wl-mark-word">CareerLens</span>
     </a>
     <div class="wl-nav-right">
-      <a class="wl-nav-muted" href="#wl-boards" data-wl-scroll="wl-boards">Local app</a>
+      <a class="wl-nav-muted" href="#wl-boards" data-wl-scroll="wl-boards">Explore features</a>
       <a class="wl-pill wl-pill-ink wl-pill-sm" href="#auth">Open workspace</a>
       <button class="wl-menu-btn" type="button" data-action="welcome-menu" aria-label="Toggle navigation" aria-expanded="false" aria-controls="wl-drawer">${icon('menu')}</button>
     </div>
@@ -446,7 +454,7 @@ function renderWelcome() {
       </button>
       <span class="wl-hero-kicker wl-hero-anim wl-d1">CareerLens</span>
       <h1 class="wl-hero-anim wl-d2">It’s <em class="wl-em">focused.</em></h1>
-      <p class="wl-hero-sub wl-hero-anim wl-d3">All of your job matches and resume edits, now in one local place. Meet the calm, fact-locked workspace for your search.</p>
+      <p class="wl-hero-sub wl-hero-anim wl-d3">Bring job matches and resume preparation into one private, fact-checked workspace.</p>
       <div class="wl-hero-ctas wl-hero-anim wl-d4">
         <button type="button" class="wl-pill wl-pill-ink" data-action="upload">Upload your resume</button>
         <a href="#auth" class="wl-link-cta">Open workspace →</a>
@@ -465,7 +473,7 @@ function renderWelcome() {
                 </div>
                 <div class="macbook-notch" aria-hidden="true"></div>
                 <div class="macos-menu-right">
-                  <span>Local · SQLite</span>
+                  <span>Private workspace</span>
                 </div>
               </div>
               <div class="macos-desktop">
@@ -535,7 +543,7 @@ function renderWelcome() {
               <div class="wl-phone-status">
                 <span class="wl-phone-time">9:41</span>
                 <span class="iphone-island"></span>
-                <span class="wl-phone-local">LOCAL</span>
+                <span class="wl-phone-local">PRIVATE</span>
               </div>
               <div class="scale-stage" data-scale-stage="340" data-aspect="1.62">
                 <div class="scale-inner scale-inner-phone">
@@ -590,7 +598,7 @@ function renderWelcome() {
                     </div>
                   </div>
                   <div class="wl-mz-nav">
-                    <div class="wl-mz-item">${icon('shield')}<span>Local SQLite</span></div>
+                      <div class="wl-mz-item">${icon('shield')}<span>Private storage</span></div>
                   </div>
                 </div>
                 <div class="wl-mz-main">
@@ -611,7 +619,7 @@ function renderWelcome() {
 
               <div class="wl-mb-popover ${wlState.mbOpen?'is-open':''}" id="wl-mb-popover">
                 <div class="wl-mb-sec">
-                  <span class="wl-mb-cap">Local workspace</span>
+                  <span class="wl-mb-cap">Your workspace</span>
                   <a href="#jobs" class="wl-mb-link-row">
                     <span>CareerLens Job Search<small>Browse live company boards</small></span>
                     ${icon('arrow')}
@@ -649,7 +657,7 @@ function renderWelcome() {
         <div class="wl-bento-copy">
           <span class="wl-bento-icon">${icon('file')}</span>
           <h3>Instant PDF extraction</h3>
-          <p>Drop your resume once to index every role, date, metric, and skill locally.</p>
+          <p>Upload your resume once to extract its roles, dates, metrics, and explicitly named skills.</p>
         </div>
         <div class="wl-bento-sheet wl-pdf-box" id="wl-pdf-box">
           <div class="wl-scan-beam" aria-hidden="true"></div>
@@ -706,16 +714,16 @@ function renderWelcome() {
       <article class="wl-bento-card wl-d2" data-wl-reveal>
         <div class="wl-bento-copy">
           <span class="wl-bento-icon">${icon('lock')}</span>
-          <h3>Built for local privacy</h3>
-          <p>Runs on local SQLite with your own .env keys across every supported career board.</p>
+          <h3>Private account storage</h3>
+          <p>Your profile, original PDF, and prepared versions are kept in private account storage.</p>
         </div>
         <div class="wl-bento-sheet wl-sheet-pad">
           <div class="wl-row-between wl-divider-row">
-            <span class="wl-mono-muted">data/careerlens.sqlite3</span>
-            <span class="wl-tag-pill wl-tag-mono wl-tone-mint">0 CLOUD UPLOADS</span>
+            <span class="wl-mono-muted">Private profile · resume · history</span>
+            <span class="wl-tag-pill wl-tag-mono wl-tone-mint">ACCOUNT STORAGE</span>
           </div>
           <div class="wl-privacy-pills">
-            ${[['Greenhouse','blush'],['Lever','sky'],['Ashby','mint'],['Workable','butter'],['SQLite','lavender'],['.env keys','peach']].map(([label,t])=>`<span class="wl-pill wl-pill-sm wl-tone-${t}">${label}</span>`).join('')}
+            ${[['Greenhouse','blush'],['Lever','sky'],['Ashby','mint'],['Workable','butter'],['Private files','lavender'],['Server-side AI key','peach']].map(([label,t])=>`<span class="wl-pill wl-pill-sm wl-tone-${t}">${label}</span>`).join('')}
           </div>
         </div>
       </article>
@@ -838,7 +846,7 @@ function renderWelcome() {
       </article>
       <article class="wl-bento-card wl-bento-pad wl-d3" data-wl-reveal>
         <span class="wl-feature-badge wl-tone-lavender">${icon('devices')}</span>
-        <div class="wl-bento-copy"><h3>Local simulation only</h3><p>Nothing is ever sent to employers automatically. You apply on your own terms.</p></div>
+        <div class="wl-bento-copy"><h3>Application test mode</h3><p>Use the test receiver to review your answers. Nothing is sent to employers; submit through the company’s own site.</p></div>
       </article>
     </div>
   </div>
@@ -855,7 +863,7 @@ function renderWelcome() {
         ['L','sky','Lever','0 reposts','Browse clean, structured listings without third-party aggregator spam.','Spotify · Creator','6 match','Remote · Intern','Direct'],
         ['A','lavender','Ashby','Live sync','Discover fast-growing startup roles with fresh team and location metadata.','Ramp · Platform','3 match','New York · Full-time','Direct'],
         ['W','peach','Workable','Global','Track international and hybrid openings across departments in one feed.','HSI · Core Intern','4 match','Remote · Intern','Hybrid'],
-        ['DB','butter','Local SQLite','LOCAL','Store parsed profiles, saved roles, and assessments privately on your own disk.','careerlens.sqlite3','Local','Saved snapshots','LOCKED'],
+        ['DB','butter','Private account storage','PRIVATE','Keep profiles, uploaded PDFs, prepared resumes, and assessments separated by account.','Private files','Account scoped','Saved versions','LOCKED'],
         ['PDF','blush','Tailored export','A4 · DOCX','Export clean, text-extractable PDF, Word, and plain text resumes when ready.','DejaVu Sans · A4','Verified','0 invented claims','Ready'],
       ].map(([badgeTxt,t,name,tagTxt,desc,r1,v1,r2,v2],idx)=>`<article class="wl-board-card wl-d${(idx%3)+1}" data-wl-reveal>
         <div class="wl-col-gap">
@@ -909,7 +917,7 @@ function renderWelcome() {
     </div>
     <div class="wl-footer-col"><strong>Product</strong><a href="#jobs">Find jobs</a><a href="#resume">My resume</a><a href="#auth">Overview</a></div>
     <div class="wl-footer-col"><strong>Boards</strong><a href="#wl-boards" data-wl-scroll="wl-boards">Greenhouse</a><a href="#wl-boards" data-wl-scroll="wl-boards">Lever</a><a href="#wl-boards" data-wl-scroll="wl-boards">Ashby</a></div>
-    <div class="wl-footer-col"><strong>Trust</strong><a href="#wl-tailoring" data-wl-scroll="wl-tailoring">Fact locks</a><a href="#wl-boards" data-wl-scroll="wl-boards">Local SQLite</a><a href="#wl-faq" data-wl-scroll="wl-faq">FAQ</a></div>
+    <div class="wl-footer-col"><strong>Trust</strong><a href="#wl-tailoring" data-wl-scroll="wl-tailoring">Fact checks</a><a href="#wl-boards" data-wl-scroll="wl-boards">Private storage</a><a href="#wl-faq" data-wl-scroll="wl-faq">FAQ</a></div>
     <div class="wl-footer-col"><strong>Workspace</strong><a href="#auth">Overview</a><a href="#resume">My resume</a><a href="#history">Applied</a></div>
   </div>
 </footer>
@@ -984,7 +992,7 @@ function renderAuthGate(message='') {
   const signup=state.authMode==='signup';
   const github=window.CareerLensAuth?.github;
   return `<div class="auth-page">
-    <header class="auth-header"><a class="auth-brand" href="#welcome" aria-label="CareerLens home"><span class="auth-brand-mark">C</span><span>CareerLens<span class="auth-brand-dot">.</span></span></a><span class="auth-local-badge"><span></span>Local-first workspace</span><a class="auth-back" href="#welcome">${icon('back')}Back to home</a></header>
+    <header class="auth-header"><a class="auth-brand" href="#welcome" aria-label="CareerLens home"><span class="auth-brand-mark">C</span><span>CareerLens<span class="auth-brand-dot">.</span></span></a><span class="auth-local-badge"><span></span>Private account workspace</span><a class="auth-back" href="#welcome">${icon('back')}Back to home</a></header>
     <div class="auth-layout">
       <section class="auth-story" aria-label="CareerLens workspace overview">
         <div class="auth-eyebrow">CAREERLENS WORKSPACE</div>
@@ -997,7 +1005,7 @@ function renderAuthGate(message='') {
         <div class="auth-boards"><span>LIVE BOARDS</span><strong>Greenhouse</strong><strong>Lever</strong><strong>Ashby</strong><strong>Workable</strong></div>
       </section>
       <section class="auth-form-card" aria-labelledby="auth-title">
-        <div class="auth-form-eyebrow">LOCAL WORKSPACE</div><h2 id="auth-title">${signup?'Create your workspace.':'Sign in to your search.'}</h2><p class="auth-form-intro">${signup?'Create an account to keep your search moving.':'Your next opportunity is one step away.'}</p>
+        <div class="auth-form-eyebrow">PRIVATE WORKSPACE</div><h2 id="auth-title">${signup?'Create your workspace.':'Sign in to your search.'}</h2><p class="auth-form-intro">${signup?'Create an account to keep your search moving.':'Your next opportunity is one step away.'}</p>
         <div class="auth-tabs" role="tablist" aria-label="Account access"><button type="button" role="tab" id="auth-tab-signin" aria-selected="${!signup}" aria-controls="auth-panel-signin" data-action="auth-mode" data-mode="signin" class="${!signup?'active':''}">Sign in</button><button type="button" role="tab" id="auth-tab-signup" aria-selected="${signup}" aria-controls="auth-panel-signup" data-action="auth-mode" data-mode="signup" class="${signup?'active':''}">Sign up</button></div>
         <div class="auth-socials"><button class="auth-social-button" type="button" data-action="signin" data-provider="google"><span class="auth-google-g">G</span>Continue with Google</button>${github?`<button class="auth-social-button auth-social-github" type="button" data-action="signin" data-provider="github">${icon('github')}GitHub</button>`:''}</div>
         <div class="auth-divider"><span>or with email</span></div>
@@ -1016,7 +1024,7 @@ function renderAuthGate(message='') {
         <p class="auth-switch-copy">${signup?'Already have an account?':'New to CareerLens?'} <button type="button" data-action="auth-mode" data-mode="${signup?'signin':'signup'}">${signup?'Sign in':'Create an account'}</button></p>
       </section>
     </div>
-    <footer class="auth-footer"><span>Local SQLite storage <i>·</i> 0 invented claims</span><span>CareerLens <i>·</i> Private Workspace</span></footer>
+    <footer class="auth-footer"><span>Private account storage <i>·</i> 0 invented claims</span><span>CareerLens <i>·</i> Private Workspace</span></footer>
   </div>`;
 }
 
@@ -1025,12 +1033,11 @@ function renderOverview() {
   const prepared=state.history.length,simulations=state.history.reduce((n,r)=>n+(r.simulations?.length||0),0);
   const firstName=p?.name.split(' ')[0];
   return `${titleBlock('YOUR WORKSPACE',firstName?`Welcome back, ${firstName}.`:'Your next move, in focus.','Your experience, opportunities and saved assessments, in one place.',`<span class="date-label">${fmtDate(new Date())}</span>`)}
-  ${!state.configured?notice('Add your Gemini API key to .env to enable resume extraction and tailoring.','warning'):''}
   <section class="welcome-panel"><div class="welcome-copy"><div class="eyebrow">YOUR NEXT STEP</div><h2>${p?'Find the role worth preparing for.':'Start with your experience.'}</h2><p>${p?`Discover published opportunities for <strong>${esc(c.preferred_role)}</strong>, then prepare a resume grounded in your saved profile.`:'Upload your resume, review the extracted details, and discover real roles that connect with your skills.'}</p><div class="welcome-actions"><button class="button button-primary" data-action="${p?'find-jobs':'upload'}">${icon(p?'search':'upload')}${p?'Find matching roles':'Upload your resume'}${icon('arrow')}</button><small>${p?'Live company boards · Your actual skills':'PDF · Up to 10 MB · 15 pages'}</small></div></div>
   <div class="step-strip"><div class="step-item ${p?'done':'current'}"><span class="step-number">${p?icon('check'):'01'}</span><div><strong>${p?'Profile saved':'Upload & review'}</strong><small>Your original experience</small></div></div><div class="step-item ${p?'current':''}"><span class="step-number">02</span><div><strong>Discover roles</strong><small>Published employer listings</small></div></div><div class="step-item ${prepared?'done':''}"><span class="step-number">${prepared?icon('check'):'03'}</span><div><strong>Enhance & compare</strong><small>Save a version for each role</small></div></div></div></section>
-  <section class="stats" aria-label="Workspace statistics"><div class="stat"><div class="stat-top">${icon('layers')}Skills in your profile</div><strong>${p?.skills.length||0}</strong><small>${p?'From your saved resume':'Upload to build your profile'}</small></div><div class="stat"><div class="stat-top">${icon('file')}Resumes prepared</div><strong>${prepared}</strong><small>Saved role-specific versions</small></div><div class="stat"><div class="stat-top">${icon('send')}Local simulations</div><strong>${simulations}</strong><small>Test submissions only</small></div></section>
+  <section class="stats" aria-label="Workspace statistics"><div class="stat"><div class="stat-top">${icon('layers')}Skills in your profile</div><strong>${p?.skills.length||0}</strong><small>${p?'From your saved resume':'Upload to build your profile'}</small></div><div class="stat"><div class="stat-top">${icon('file')}Resumes prepared</div><strong>${prepared}</strong><small>Saved role-specific versions</small></div><div class="stat"><div class="stat-top">${icon('send')}Test simulations</div><strong>${simulations}</strong><small>Test submissions only</small></div></section>
   <div class="overview-grid"><section><div class="section-header"><h2>Recent activity</h2>${prepared?'<a class="button-link" href="#history">View all '+icon('arrow')+'</a>':''}</div>${prepared?`<div class="recent-list">${state.history.slice(0,4).map(r=>`<div class="recent-item"><div class="company-logo">${esc(initials(r.job.company))}</div><div><h3>${esc(r.job.title)}</h3><p>${esc(r.job.company)} · Resume prepared · ${timeAgo(r.created_at)}</p></div><button class="button-link" data-action="open-record" data-id="${r.id}">Open ${icon('arrow')}</button></div>`).join('')}</div>`:`<div class="activity-empty">${icon('history')}<div><strong>No assessments yet.</strong><p>Once you prepare a resume for a role, its assessment and PDF will appear here.</p></div></div>`}</section>
-  <aside class="overview-aside">${p?`<section class="panel profile-snapshot"><div class="eyebrow">YOUR SAVED PROFILE</div><div class="snapshot-name"><span class="avatar">${esc(initials(p.name))}</span><h3>${esc(p.name||'Your saved profile')}</h3></div>${badge(c.confirmed?'Profile confirmed':'Review profile',c.confirmed?'green':'amber')}<p>${esc(c.preferred_role)}</p><div class="tag-list">${p.skills.slice(0,8).map(x=>tag(x)).join('')}${p.skills.length>8?tag(`+${p.skills.length-8} more`):''}</div><div class="profile-snapshot-footer"><small>Updated ${fmtDate(c.updated_at)}</small><a class="button-link" href="#resume">View resume ${icon('arrow')}</a></div></section>`:`<section class="panel upload-panel"><div class="dropzone" data-drop="quick" role="button" tabindex="0" aria-label="Upload your PDF resume"><div class="upload-symbol">${icon('upload')}</div><h3>Your resume starts here.</h3><p>Drop a PDF or choose one from your device.</p><button class="button button-secondary" data-action="upload">${icon('file')}Choose a PDF</button><small>PDF only · Up to 10 MB · 15 pages</small></div><div class="panel-footnote">${icon('shield')}Saved locally. Sent to Gemini when processing.</div></section>`}
+  <aside class="overview-aside">${p?`<section class="panel profile-snapshot"><div class="eyebrow">YOUR SAVED PROFILE</div><div class="snapshot-name"><span class="avatar">${esc(initials(p.name))}</span><h3>${esc(p.name||'Your saved profile')}</h3></div>${badge(c.confirmed?'Profile confirmed':'Review profile',c.confirmed?'green':'amber')}<p>${esc(c.preferred_role)}</p><div class="tag-list">${p.skills.slice(0,8).map(x=>tag(x)).join('')}${p.skills.length>8?tag(`+${p.skills.length-8} more`):''}</div><div class="profile-snapshot-footer"><small>Updated ${fmtDate(c.updated_at)}</small><a class="button-link" href="#resume">View resume ${icon('arrow')}</a></div></section>`:`<section class="panel upload-panel"><div class="dropzone" data-drop="quick" role="button" tabindex="0" aria-label="Upload your PDF resume"><div class="upload-symbol">${icon('upload')}</div><h3>Your resume starts here.</h3><p>Drop a PDF or choose one from your device.</p><button class="button button-secondary" data-action="upload">${icon('file')}Choose a PDF</button><small>PDF only · Up to 10 MB · 15 pages</small></div><div class="panel-footnote">${icon('shield')}Your PDF is processed by Gemini and saved to your private workspace.</div></section>`}
   <section class="insight-panel"><h3>What goes into a match?</h3><p>Published job requirements are compared with evidence in your resume. Coverage measures explicit required skills; it is not an employer ATS score.</p><div class="insight-row">${icon('shield')}<div><h4>Your facts stay the source.</h4><p>Review every change before using a generated resume.</p></div></div></section></aside></div>`;
 }
 
@@ -1138,7 +1145,7 @@ function renderJobs() {
   const isSaved=state.jobsTab==='saved';
   const list=isSaved?state.savedJobs:state.jobs;
   if(!isSaved&&!state.fetched){
-    return heading+search+jobsTabsSection([])+error+empty('briefcase','Search the company boards.','Search your preferred role to fetch live jobs. You can adjust the company boards in your local .env file.','find-jobs','Find matching roles');
+    return heading+search+jobsTabsSection([])+error+empty('briefcase','Search the company boards.','Search your preferred role to fetch published jobs from the configured company boards.','find-jobs','Find matching roles');
   }
   const chrome=jobsTabsSection(list);
   if(isSaved&&!list.length){
@@ -1332,10 +1339,10 @@ function updateHistoryView() {
 }
 function renderHistory() {
   const heading=titleBlock('SAVED WORK','Your application history.','Every prepared resume, linked to its role, assessment and original profile.');
-  if(!state.history.length)return heading+empty('history','No saved assessments yet.','Prepared resumes and local test submissions will appear here. Each assessment is saved separately, so your earlier versions stay available.',state.candidate?'find-jobs':'upload',state.candidate?'Discover roles':'Upload your resume');
+  if(!state.history.length)return heading+empty('history','No saved assessments yet.','Prepared resumes and application test runs will appear here. Each assessment is saved separately, so your earlier versions stay available.',state.candidate?'find-jobs':'upload',state.candidate?'Discover roles':'Upload your resume');
   const records=state.history.filter(historyMatches);
   const filters=`<div class="history-filters"><div class="input-wrap">${icon('search')}<label class="sr-only" for="history-query">Filter history</label><input id="history-query" type="search" maxlength="150" placeholder="Filter by role, company or location" value="${esc(state.historyQuery)}"></div><label class="sr-only" for="history-status">Status filter</label><select id="history-status"><option value="all" ${state.historyStatus==='all'?'selected':''}>All statuses</option><option value="prepared" ${state.historyStatus==='prepared'?'selected':''}>Prepared</option><option value="simulated" ${state.historyStatus==='simulated'?'selected':''}>Simulated</option></select><span class="history-count" id="history-count">Showing ${records.length} of ${state.history.length}</span></div>`;
-  return heading+filters+`<div class="table-wrap" tabindex="0" role="region" aria-label="Saved assessments"><table><thead><tr><th>Role & company</th><th>Skill coverage</th><th>Status</th><th>Prepared</th><th>Actions</th></tr></thead><tbody id="history-body">${records.length?historyRows(records):'<tr><td colspan="5"><div class="history-empty"><strong>No saved assessments match these filters.</strong><p>Try a different role or company word, or clear the filters.</p><button class="button button-secondary button-small" data-action="clear-history-filters">Clear filters</button></div></td></tr>'}</tbody></table></div><p class="history-note">Coverage is a local required-skill check, not an employer ATS score. “Simulated” means a local test receiver only.</p>`;
+  return heading+filters+`<div class="table-wrap" tabindex="0" role="region" aria-label="Saved assessments"><table><thead><tr><th>Role & company</th><th>Skill coverage</th><th>Status</th><th>Prepared</th><th>Actions</th></tr></thead><tbody id="history-body">${records.length?historyRows(records):'<tr><td colspan="5"><div class="history-empty"><strong>No saved assessments match these filters.</strong><p>Try a different role or company word, or clear the filters.</p><button class="button button-secondary button-small" data-action="clear-history-filters">Clear filters</button></div></td></tr>'}</tbody></table></div><p class="history-note">Coverage is an evidence-based required-skill check, not an employer ATS score. “Simulated” means the test receiver did not submit an application.</p>`;
 }
 
 function renderAssessment() {
@@ -1343,7 +1350,7 @@ function renderAssessment() {
   const r=state.record;
   if(!r)return empty('file','Open a saved role.','Choose a role from your application history or analyse a published job to open its workspace.','view-history','View application history');
   const tabs=[['analysis','Role analysis'],['comparison','Resume comparison'],['coverage','Skill coverage'],['review','Review application']];
-  return `<button class="button-link back-link" data-action="back-jobs">${icon('back')}Back to opportunities</button>${state.error?notice(state.error,'error'):''}<div class="assessment-header"><div><div class="eyebrow">YOUR ROLE WORKSPACE ${r.simulations?.length?'· SIMULATED':'· PREPARED'}</div><h1>${esc(r.job.title)}</h1><div class="job-meta"><span>${icon('briefcase')}${esc(r.job.company)}</span><span>${icon('location')}${esc(r.job.location)}</span><span>${fmtDate(r.created_at)}</span><span>${badge(percent(r.tailored_score)+' required-skill coverage','blue')}</span></div></div><div class="assessment-actions"><a class="button button-secondary" href="${safeURL(r.job.url)}" target="_blank" rel="noopener noreferrer">${icon('external')}Open posting</a><details class="export-menu"><summary class="button button-secondary">${icon('download')}Export</summary><div class="export-options"><a href="/api/history/${r.id}/export?format=docx">Word (.docx)</a><a href="/api/history/${r.id}/export?format=txt">Plain text (.txt)</a></div></details><button class="button button-secondary" data-action="preview-pdf">${icon('eye')}Preview PDF</button><a class="button button-primary" href="/api/history/${r.id}/pdf">${icon('download')}Download PDF</a></div></div><div class="tab-bar" role="tablist" aria-label="Assessment sections">${tabs.map(([id,label])=>`<button id="tab-${id}" role="tab" aria-controls="assessment-panel" aria-selected="${state.tab===id}" tabindex="${state.tab===id?'0':'-1'}" class="${state.tab===id?'active':''}" data-action="tab" data-tab="${id}">${label}</button>`).join('')}</div><section id="assessment-panel" role="tabpanel" aria-labelledby="tab-${state.tab}">${savedVersionNotice(r)}${({analysis:analysisView,comparison:comparisonView,coverage:coverageView,review:reviewView})[state.tab](r)}</section>`;
+  return `<button class="button-link back-link" data-action="back-jobs">${icon('back')}Back to opportunities</button>${state.error?notice(state.error,'error'):''}<div class="assessment-header"><div><div class="eyebrow">YOUR ROLE WORKSPACE ${r.simulations?.length?'· SIMULATED':'· PREPARED'}</div><h1>${esc(r.job.title)}</h1><div class="job-meta"><span>${icon('briefcase')}${esc(r.job.company)}</span><span>${icon('location')}${esc(r.job.location)}</span><span>${fmtDate(r.created_at)}</span><span>${badge(percent(r.tailored_score)+' required-skill coverage','blue')}</span></div></div><div class="assessment-actions"><a class="button button-secondary" href="${safeURL(r.job.url)}" target="_blank" rel="noopener noreferrer">${icon('external')}Open posting</a><button class="button button-secondary" data-action="share-assessment">${icon('share')}Share summary</button><details class="export-menu"><summary class="button button-secondary">${icon('download')}Export</summary><div class="export-options"><a href="/api/history/${r.id}/export?format=docx">Word (.docx)</a><a href="/api/history/${r.id}/export?format=txt">Plain text (.txt)</a></div></details><button class="button button-secondary" data-action="preview-pdf">${icon('eye')}Preview PDF</button><a class="button button-primary" href="/api/history/${r.id}/pdf">${icon('download')}Download PDF</a></div></div><div class="tab-bar" role="tablist" aria-label="Assessment sections">${tabs.map(([id,label])=>`<button id="tab-${id}" role="tab" aria-controls="assessment-panel" aria-selected="${state.tab===id}" tabindex="${state.tab===id?'0':'-1'}" class="${state.tab===id?'active':''}" data-action="tab" data-tab="${id}">${label}</button>`).join('')}</div><section id="assessment-panel" role="tabpanel" aria-labelledby="tab-${state.tab}">${savedVersionNotice(r)}${({analysis:analysisView,comparison:comparisonView,coverage:coverageView,review:reviewView})[state.tab](r)}</section>`;
 }
 
 function savedVersionNotice(r) {
@@ -1358,8 +1365,9 @@ function scoreEvidence(score) {
   return (score.evidence||[]).filter(item=>item.matched).map(item=>`<details class="score-evidence"><summary>Why ${esc(item.skill)} matched</summary><p class="plain-note">${esc(item.method)}<br>“${esc(item.evidence)}”</p></details>`).join('');
 }
 
-function coveragePanel(score,title,showSkills=false) {
-  return `<section class="coverage-panel"><h3>${esc(title)}</h3><div class="coverage-big">${score.percentage==null?'N/A':Number(score.percentage).toFixed(score.percentage%1?1:0)}${score.percentage==null?'':'<span>%</span>'}</div><p>${score.total?`${score.matched_count} of ${score.total} explicit required skills present`:'No explicit mandatory skills identified'}</p><div class="progress-track" role="${score.total?'progressbar':'presentation'}" ${score.total?`aria-label="${esc(title)}" aria-valuenow="${score.percentage}" aria-valuemin="0" aria-valuemax="100"`:''}><div class="progress-fill" data-progress="${score.percentage||0}"></div></div><div class="coverage-caption"><span>Required-skill coverage</span><span>${score.total?`${score.matched_count} / ${score.total}`:'N/A'}</span></div>${showSkills?`<div class="score-skills"><h4>Present in this version</h4><div class="tag-list">${score.matched.length?score.matched.map(s=>tag(s,'matched')).join(''):'<small>None identified.</small>'}</div>${scoreEvidence(score)}</div><div class="score-skills"><h4>Missing from this version</h4><div class="tag-list">${score.missing.length?score.missing.map(s=>tag(s,'missing')).join(''):`<small>${score.total?'No required-skill gaps found.':'No explicit mandatory skills to compare.'}</small>`}</div></div>`:''}<p class="coverage-disclaimer">Matched explicit required skills ÷ all explicit required skills. A local evidence check, not an employer ATS score or a prediction of shortlisting.</p></section>`;
+function coveragePanel(score,title,showSkills=false,requirements=[]) {
+  const gaps=score.missing.length?`<div class="gap-list">${score.missing.map(skill=>{const requirement=requirements.find(item=>item.skill===skill);return `<article class="gap-item"><div class="gap-item-head"><strong>${esc(skill)}</strong><span>Not evidenced</span></div>${requirement?.evidence?`<p class="gap-source">Job listing: “${esc(requirement.evidence)}”</p>`:''}<p class="gap-guidance">If this matches experience you have, add a specific example to your profile. Otherwise, leave it out.</p></article>`;}).join('')}</div>`:`<p class="gap-empty">${score.total?'No required-skill gaps found.':'No explicit mandatory skills to compare.'}</p>`;
+  return `<section class="coverage-panel"><h3>${esc(title)}</h3><div class="coverage-big">${score.percentage==null?'N/A':Number(score.percentage).toFixed(score.percentage%1?1:0)}${score.percentage==null?'':'<span>%</span>'}</div><p>${score.total?`${score.matched_count} of ${score.total} explicit required skills present`:'No explicit mandatory skills identified'}</p><div class="progress-track" role="${score.total?'progressbar':'presentation'}" ${score.total?`aria-label="${esc(title)}" aria-valuenow="${score.percentage}" aria-valuemin="0" aria-valuemax="100"`:''}><div class="progress-fill" data-progress="${score.percentage||0}"></div></div><div class="coverage-caption"><span>Required-skill coverage</span><span>${score.total?`${score.matched_count} / ${score.total}`:'N/A'}</span></div>${showSkills?`<div class="score-skills"><h4>Present in this version</h4><div class="tag-list">${score.matched.length?score.matched.map(s=>tag(s,'matched')).join(''):'<small>None identified.</small>'}</div>${scoreEvidence(score)}</div><div class="score-skills"><h4>Gaps to review</h4><p class="gap-intro">These required skills were not found in the resume text.</p>${gaps}</div>`:''}<p class="coverage-disclaimer">Matched explicit required skills ÷ all explicit required skills. This evidence check is not an employer ATS score or a prediction of shortlisting.</p></section>`;
 }
 
 function analysisView(r) {
@@ -1397,12 +1405,12 @@ function comparisonView(r) {
 }
 
 function coverageView(r) {
-  return notice(`Both PDFs use the same saved requirements. Original baseline: ${r.baseline}. Expand “Why matched” for supporting evidence. A clearer resume can legitimately keep the same coverage.`)+`<div class="score-comparison">${coveragePanel(r.original_score,'Original resume',true)}${coveragePanel(r.tailored_score,'Enhanced resume',true)}</div><div class="section-header"><h2>Document readability</h2><small>Separate readability checks</small></div><div class="readability-grid">${[['Original PDF',r.original_checks],['Tailored PDF',r.tailored_checks]].map(([title,checks])=>`<section class="panel checks-panel"><h3>${title}</h3>${checks.map(c=>`<div class="check-row ${c.status}">${icon(c.status==='pass'?'checkCircle':c.status==='review'?'info':'circle')}<div><strong>${esc(c.name)}</strong><p>${esc(c.detail)}</p></div></div>`).join('')}</section>`).join('')}</div><p class="history-note">Text checks can flag likely retention issues. Open both PDF previews to review visual reading order, page breaks and clipping.</p>`;
+  return notice(`Both PDFs use the same saved requirements. Original baseline: ${r.baseline}. Expand “Why matched” for supporting evidence. A clearer resume can legitimately keep the same coverage.`)+`<div class="score-comparison">${coveragePanel(r.original_score,'Original resume',true,r.analysis.required)}${coveragePanel(r.tailored_score,'Enhanced resume',true,r.analysis.required)}</div><div class="section-header"><h2>Document readability</h2><small>Separate readability checks</small></div><div class="readability-grid">${[['Original PDF',r.original_checks],['Tailored PDF',r.tailored_checks]].map(([title,checks])=>`<section class="panel checks-panel"><h3>${title}</h3>${checks.map(c=>`<div class="check-row ${c.status}">${icon(c.status==='pass'?'checkCircle':c.status==='review'?'info':'circle')}<div><strong>${esc(c.name)}</strong><p>${esc(c.detail)}</p></div></div>`).join('')}</section>`).join('')}</div><p class="history-note">Text checks can flag likely retention issues. Open both PDF previews to review visual reading order, page breaks and clipping.</p>`;
 }
 
 function reviewView(r) {
   const p=r.tailored_profile,receipt=state.receipt?.assessment_id===r.id?state.receipt:null, previous=r.simulations?.[0]?.answers||{};
-  return `${receipt?`<div class="receipt" role="status"><h2>${icon('checkCircle')}Your local test is complete.</h2><p>${esc(receipt.message)} Use the employer’s original listing to submit a real application yourself.</p><small>Test receipt ${esc(receipt.id.slice(0,12))} · ${fmtDate(receipt.created_at)}</small></div>`:''}${notice('This is a simulated application using a local test receiver. These fields are local review questions; they are not a fetched employer application form. No information will be sent to an employer.','warning')}<div class="review-layout"><form id="review-form" class="panel review-form"><h2>Review your application.</h2><p>Check the attachment and fill in the missing details before running a local test.</p><div class="form-grid"><label>Full name<input name="name" required maxlength="200" value="${esc(previous.name||p.name)}" autocomplete="name"></label><label>Email address<input name="email" type="email" required maxlength="300" value="${esc(previous.email||p.email)}" autocomplete="email"></label><label class="full">Work authorization in the role’s location<input name="work_authorization" required minlength="2" maxlength="200" value="${esc(previous.work_authorization||'')}" placeholder="Describe your authorization or sponsorship needs"></label><label class="full">When could you start?<input name="availability" required minlength="2" maxlength="300" value="${esc(previous.availability||'')}" placeholder="e.g. Available from July, for a 3-month internship"></label><label class="full">Additional notes <span class="optional">optional</span><textarea name="additional_notes" maxlength="3000" rows="3" placeholder="Anything you want to include in your local review">${esc(previous.additional_notes||'')}</textarea></label></div><div class="attachment">${icon('file')}<div><strong>Your tailored resume.pdf</strong><small>Saved version for ${esc(r.job.company)}</small></div><button class="button-link" type="button" data-action="preview-pdf">Preview ${icon('external')}</button></div><label class="check-label"><input type="checkbox" name="understood" required>I understand this is a local simulation. A real application must be submitted through the employer’s website.</label><div id="review-error"></div><div class="form-actions"><button class="button button-primary" type="submit" ${isBusy()?'disabled':''}>${icon('send')}Run simulated submission</button></div></form><aside><div class="panel review-summary"><div class="eyebrow">THE OPPORTUNITY</div><h3>${esc(r.job.title)}</h3><p>${esc(r.job.company)}</p><div class="job-meta"><span>${icon('location')}${esc(r.job.location)}</span></div>${badge(r.simulations?.length?'Previously simulated':'Resume prepared',r.simulations?.length?'amber':'blue')}<div class="gaps-box"><h4>Required-skill coverage</h4><span class="coverage-number">${percent(r.tailored_score)}</span><p class="plain-note">${r.tailored_score.matched_count} of ${r.tailored_score.total} explicit required skills present.</p></div><a class="button button-secondary" href="${safeURL(r.job.url)}" target="_blank" rel="noopener noreferrer">Apply on employer website ${icon('external')}</a></div><div class="mini-detail"><h3>Before you apply</h3><p>Review the original listing for location, eligibility, required answers and deadlines. This workspace prepares your materials; you choose the next step.</p></div></aside></div>`;
+  return `${receipt?`<div class="receipt" role="status"><h2>${icon('checkCircle')}Your test run is complete.</h2><p>${esc(receipt.message)} Use the employer’s original listing to submit a real application yourself.</p><small>Test receipt ${esc(receipt.id.slice(0,12))} · ${fmtDate(receipt.created_at)}</small></div>`:''}${notice('This is an application test. The questions below are for your review, not an employer application form. No information is sent to employers.','warning')}<div class="review-layout"><form id="review-form" class="panel review-form"><h2>Review your application.</h2><p>Check the attachment and fill in the missing details before running the test.</p><div class="form-grid"><label>Full name<input name="name" required maxlength="200" value="${esc(previous.name||p.name)}" autocomplete="name"></label><label>Email address<input name="email" type="email" required maxlength="300" value="${esc(previous.email||p.email)}" autocomplete="email"></label><label class="full">Work authorization in the role’s location<input name="work_authorization" required minlength="2" maxlength="200" value="${esc(previous.work_authorization||'')}" placeholder="Describe your authorization or sponsorship needs"></label><label class="full">When could you start?<input name="availability" required minlength="2" maxlength="300" value="${esc(previous.availability||'')}" placeholder="e.g. Available from July, for a 3-month internship"></label><label class="full">Additional notes <span class="optional">optional</span><textarea name="additional_notes" maxlength="3000" rows="3" placeholder="Anything you want to note for yourself">${esc(previous.additional_notes||'')}</textarea></label></div><div class="attachment">${icon('file')}<div><strong>Your tailored resume.pdf</strong><small>Saved version for ${esc(r.job.company)}</small></div><button class="button-link" type="button" data-action="preview-pdf">Preview ${icon('external')}</button></div><label class="check-label"><input type="checkbox" name="understood" required>I understand this is only a test and does not submit an application.</label><div id="review-error"></div><div class="form-actions"><button class="button button-primary" type="submit" ${isBusy()?'disabled':''}>${icon('send')}Run simulated submission</button></div></form><aside><div class="panel review-summary"><div class="eyebrow">THE OPPORTUNITY</div><h3>${esc(r.job.title)}</h3><p>${esc(r.job.company)}</p><div class="job-meta"><span>${icon('location')}${esc(r.job.location)}</span></div>${badge(r.simulations?.length?'Previously simulated':'Resume prepared',r.simulations?.length?'amber':'blue')}<div class="gaps-box"><h4>Required-skill coverage</h4><span class="coverage-number">${percent(r.tailored_score)}</span><p class="plain-note">${r.tailored_score.matched_count} of ${r.tailored_score.total} explicit required skills present.</p></div><a class="button button-secondary" href="${safeURL(r.job.url)}" target="_blank" rel="noopener noreferrer">Apply on employer website ${icon('external')}</a></div><div class="mini-detail"><h3>Before you apply</h3><p>Review the original listing for location, eligibility, required answers and deadlines. This workspace prepares your materials; you choose the next step.</p></div></aside></div>`;
 }
 
 function openUpload(file=null) {
@@ -1410,14 +1418,16 @@ function openUpload(file=null) {
   if(isBusy()){toast('Wait for the current operation to finish.');return;}
   state.selectedFile=null;
   modal.className='';
-  $('#modal-content').innerHTML=`<div class="modal-head"><div><div class="eyebrow">YOUR ORIGINAL RESUME</div><h2 id="modal-title">Upload your resume.</h2><p>Upload your original resume and tell us where you’d like to go.</p></div><button class="icon-button" data-action="close-modal" aria-label="Close upload dialog">${icon('close')}</button></div><form id="upload-form" class="modal-body"><label>Preferred role<input id="upload-role" name="preferred_role" required minlength="2" maxlength="150" value="${esc(state.candidate?.preferred_role||state.filters.role)}" placeholder="e.g. AI/ML Intern"></label><input type="file" id="resume-file" accept="application/pdf,.pdf" class="sr-only"><div class="dropzone" data-drop="modal" role="button" tabindex="0" aria-label="Choose or drop a PDF resume"><div class="upload-symbol">${icon('upload')}</div><h3>Drop your PDF resume here</h3><p>Or choose a file from your device.</p><button type="button" class="button button-secondary" data-action="choose-file">${icon('file')}Choose a PDF</button><small>PDF · Up to 10 MB · 1–15 pages · No password</small></div><div id="selected-file"></div><div class="panel-footnote">${icon('shield')}Stored locally. Sent to Gemini for native PDF extraction.</div><div id="upload-error"></div><div id="upload-progress"></div><div class="form-actions"><button type="button" class="button button-quiet" data-action="close-modal">Cancel</button><button type="submit" class="button button-primary" id="upload-submit">Extract profile ${icon('arrow')}</button></div></form>`;
+  $('#modal-content').innerHTML=`<div class="modal-head"><div><div class="eyebrow">YOUR ORIGINAL RESUME</div><h2 id="modal-title">Upload your resume.</h2><p>Upload your original resume and tell us where you’d like to go.</p></div><button class="icon-button" data-action="close-modal" aria-label="Close upload dialog">${icon('close')}</button></div><form id="upload-form" class="modal-body"><label>Preferred role<input id="upload-role" name="preferred_role" required minlength="2" maxlength="150" value="${esc(state.candidate?.preferred_role||state.filters.role)}" placeholder="e.g. AI/ML Intern"></label><input type="file" id="resume-file" accept="application/pdf,.pdf" class="sr-only"><div class="dropzone" data-drop="modal" role="button" tabindex="0" aria-label="Choose or drop a PDF resume"><div class="upload-symbol">${icon('upload')}</div><h3>Drop your PDF resume here</h3><p>Or choose a file from your device.</p><button type="button" class="button button-secondary" data-action="choose-file">${icon('file')}Choose a PDF</button><small>PDF · Up to 10 MB · 1–15 pages · No password</small></div><div id="selected-file"></div><div class="panel-footnote">${icon('shield')}Your PDF is processed by Gemini and saved to your private workspace.</div><div id="upload-error"></div><div id="upload-progress"></div><div class="form-actions"><button type="button" class="button button-quiet" data-action="close-modal">Cancel</button><button type="submit" class="button button-primary" id="upload-submit">Extract profile ${icon('arrow')}</button></div></form>`;
   if(!modal.open)modal.showModal();
   if(file)selectFile(file);
 }
 function selectFile(file) {
   if(!file)return;
   const error=$('#upload-error');
+  state.selectedFile=null;$('#selected-file').innerHTML='';
   if(!file.name.toLowerCase().endsWith('.pdf')){error.innerHTML='<div class="field-error" role="alert">Please choose a PDF resume.</div>';return;}
+  if(!file.size){error.innerHTML='<div class="field-error" role="alert">This PDF is empty. Choose a different file.</div>';return;}
   if(file.size>10*1024*1024){error.innerHTML='<div class="field-error" role="alert">Choose a PDF smaller than 10 MB.</div>';return;}
   state.selectedFile=file;error.innerHTML='';
   $('#selected-file').innerHTML=`<div class="file-selected">${icon('file')}<span>${esc(file.name)}<small>${(file.size/1024).toFixed(0)} KB · Ready to extract</small></span><button class="icon-button" data-action="remove-file" type="button" aria-label="Remove selected file">${icon('close')}</button></div>`;
@@ -1436,7 +1446,7 @@ async function previewPDF(url,title='Resume preview') {
 async function refresh() {
   const [data,health]=await Promise.all([api('/api/state'),api('/api/health').catch(()=>null)]);
   state.health=health||state.health;
-  state.candidate=data.candidate;state.history=data.history;state.savedJobs=data.saved_jobs||[];state.logos=data.logos||{};state.configured=data.gemini_configured;state.model=data.model;state.scoringVersion=Number(data.scoring_version)||1;
+  state.candidate=data.candidate;state.history=data.history;state.savedJobs=data.saved_jobs||[];state.logos=data.logos||{};state.scoringVersion=Number(data.scoring_version)||1;
   state.history.forEach(r=>state.records.set(r.id,r));
   if(state.candidate&&!state.fetched)state.filters.role=state.candidate.preferred_role;
   setSidebar();
@@ -1520,7 +1530,6 @@ document.addEventListener('click',async event=>{
   }
   if(action==='dismiss-toast'){$('#toast-region').innerHTML='';return;}
   if(action==='copy'){await copyValue(button.dataset.copy||'');return;}
-  if(action==='key-status'){openKeyStatus();return;}
   if(action==='signin'){
     const auth=window.CareerLensAuth;if(!auth?.enabled)return;
     button.disabled=true;const err=$('#auth-error');if(err)err.innerHTML='';
@@ -1586,9 +1595,22 @@ document.addEventListener('click',async event=>{
     event.stopPropagation();
     const job=findJobById(button.dataset.id);
     if(!job?.url){toast('No public link available for this role.',true);return;}
-    await copyValue(job.url,'Link copied');
+    if(navigator.share){try{await navigator.share({title:job.title,text:`${job.title} at ${job.company}`,url:job.url});}catch(e){if(e.name!=='AbortError')toast('Could not share this role.',true);}}
+    else await copyValue(job.url,'Link copied');
     button.classList.add('is-copied');button.innerHTML=icon('check');
     setTimeout(()=>{if(document.contains(button)){button.classList.remove('is-copied');button.innerHTML=icon('share');}},1400);
+    return;
+  }
+  if(action==='share-assessment'){
+    const r=state.record;if(!r)return;
+    const text=`${r.job.title} at ${r.job.company}\nMy CareerLens review found explicit evidence for ${r.tailored_score.matched_count} of ${r.tailored_score.total} mandatory skills. This is an evidence check, not an employer score.`;
+    const shareData={title:`CareerLens review: ${r.job.title}`,text,url:r.job.url};
+    if(navigator.share){
+      try{await navigator.share(shareData);toast('Summary shared.');}
+      catch(e){if(e.name!=='AbortError')toast('Could not share this summary.',true);}
+    }else{
+      await copyValue(`${text}\n${r.job.url}`,'Summary copied.');
+    }
     return;
   }
   if(action==='bookmark-job'){event.stopPropagation();await toggleBookmark(button.dataset.id);return;}
@@ -1627,9 +1649,8 @@ document.addEventListener('submit',async event=>{
     $$('button,input',form).forEach(el=>el.disabled=true);
     $('#upload-error').innerHTML='';
     $('#upload-progress').innerHTML=`<div class="upload-busy" role="status"><span class="spinner"></span><div>Reading your experience with Gemini…<small>The PDF is processed once, then saved for future roles.</small></div></div>`;
-    const data=new FormData();data.append('file',state.selectedFile);data.append('preferred_role',$('#upload-role').value.trim());
     try{
-      const result=await api('/api/resume',{method:'POST',body:data});
+      const result=await uploadResumeInChunks(state.selectedFile,$('#upload-role').value.trim());
       await refresh();state.filters.role=result.preferred_role;state.editing=false;state.jobs=[];state.fetched=null;state.panelJobId=null;state.record=null;clearSearchCache();
       state.uploading=false;modal.close();go('resume');toast('Your resume is saved. Review the extracted details and confirm your profile.');
     }catch(e){$('#upload-error').innerHTML=`<div class="field-error" role="alert">${esc(e.message)}</div>`;}
@@ -1654,7 +1675,7 @@ document.addEventListener('submit',async event=>{
     if(isBusy())return;
     const data=Object.fromEntries(new FormData(form));delete data.understood;
     const btn=$('button[type="submit"]',form);btn.disabled=true;state.busy='submit';
-    try{const receipt=await api(`/api/test-receiver/${state.record.id}`,{method:'POST',body:JSON.stringify(data)});state.receipt=receipt;await refresh();state.record=state.records.get(state.record.id);toast('Local test complete. No employer received an application.');}
+    try{const receipt=await api(`/api/test-receiver/${state.record.id}`,{method:'POST',body:JSON.stringify(data)});state.receipt=receipt;await refresh();state.record=state.records.get(state.record.id);toast('Test run complete. No employer received an application.');}
     catch(e){$('#review-error').innerHTML=`<div class="field-error" role="alert">${esc(e.message)}</div>`;btn.disabled=false;state.busy=null;return;}
     finally{state.busy=null;}
     render();main.scrollIntoView({behavior:'auto',block:'start'});

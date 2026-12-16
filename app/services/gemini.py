@@ -76,7 +76,7 @@ class Gemini:
     def ask(self, schema, prompt, pdf=None):
         keys = self.settings.gemini_keys()
         if not keys:
-            raise AIError('Add GEMINI_API_KEY to your local .env file and restart CareerLens.', 503)
+            raise AIError('Resume processing is temporarily unavailable. Please try again later.', 503)
         start = self.key_index % len(keys)
         last = None
         for step in range(len(keys)):
@@ -100,8 +100,8 @@ class Gemini:
 
     def _ask_with_key(self, api_key, schema, prompt, pdf=None):
         try:
-            with genai.Client(api_key=api_key,
-                              http_options=types.HttpOptions(timeout=120_000)) as client:
+                with genai.Client(api_key=api_key,
+                              http_options=types.HttpOptions(timeout=60_000)) as client:
                 contents = [prompt]
                 if pdf:
                     contents.insert(0, types.Part.from_bytes(data=pdf, mime_type='application/pdf'))
@@ -121,13 +121,13 @@ class Gemini:
         except errors.APIError as exc:
             code = getattr(exc, 'code', 500)
             if code in (401, 403):
-                raise AIError('Gemini rejected the API key or project permissions. Check your local .env and AI Studio.', 503) from None
+                raise AIError('Resume processing is temporarily unavailable. Please try again later.', 503) from None
             if code == 402:
-                raise AIError('Gemini credits for this key are used up. Add a key from a free-tier project in AI Studio, or add another key to GEMINI_API_KEYS in .env, then restart.', 429) from None
+                raise AIError('Resume processing has reached a service quota. Please try again later.', 429) from None
             if code == 429:
-                raise AIError('Gemini rate limit reached for this key. Wait about a minute and try again. You can also add more keys to GEMINI_API_KEYS in .env.', 429) from None
+                raise AIError('Resume processing is busy. Wait a minute and try again.', 429) from None
             if code == 404:
-                raise AIError('The configured Gemini model is unavailable for this key. Change GEMINI_MODEL in .env to a model your project can use, then restart.', 503) from None
+                raise AIError('Resume processing is temporarily unavailable. Please try again later.', 503) from None
             if code == 400:
                 raise AIError('Gemini could not process this request. Check the PDF and the configured model, then try again.', 422) from None
             raise AIError('Gemini is busy right now (the free model has high demand). CareerLens retried automatically. Wait a few seconds and try again. Your saved work is safe.', 502) from None
@@ -140,7 +140,11 @@ class Gemini:
         return clean_profile(self.ask(Profile, '''Read the attached resume PDF directly and extract the candidate's actual information.
 Keep all qualifications, tools, dates, metrics and achievements exactly as written. Do not infer skills from a job title.
 Name, email, phone, location and links must be verbatim. Use empty strings or arrays for absent fields.
-Skills must be explicitly present, listed once each. Represent other content as facts with unique IDs f1, f2, etc.
+Skills must include explicitly named tools, technologies, languages, methods and capabilities anywhere in the
+resume, including project and work bullets even when there is no dedicated skills section. Do not infer skill
+or proficiency from a role title, employer, course name, or responsibility. Keep one clear, recognized name
+per explicitly stated skill and do not add duplicates or skills found only in the job description. Represent
+other content as facts with unique IDs f1, f2, etc.
 Each fact has a section: summary, education, experience, projects, certifications, or achievements.
 Use ONE fact per project, experience entry or education entry: a heading with title/organization/dates,
 then a newline for each distinct supporting bullet. Do not repeat the heading before every bullet.

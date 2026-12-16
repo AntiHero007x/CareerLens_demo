@@ -105,7 +105,7 @@ class Store:
             db.execute('INSERT INTO simulations VALUES (?,?,?,?)',
                        (record_id, assessment_id, json.dumps(answers), timestamp))
         return {'id': record_id, 'assessment_id': assessment_id, 'created_at': timestamp,
-                'status': 'simulated', 'message': 'Received by the local test receiver. No employer received this application.'}
+                'status': 'simulated', 'message': 'Received by the CareerLens test receiver. No employer received this application.'}
 
     def saved_jobs(self):
         with self.connect() as db:
