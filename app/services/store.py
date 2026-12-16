@@ -31,6 +31,9 @@ class Store:
                     id TEXT PRIMARY KEY, assessment_id TEXT NOT NULL,
                     answers TEXT NOT NULL, created_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS saved_jobs (
+                    id TEXT PRIMARY KEY, payload TEXT NOT NULL, created_at TEXT NOT NULL
+                );
             ''')
 
     @contextmanager
@@ -103,3 +106,38 @@ class Store:
                        (record_id, assessment_id, json.dumps(answers), timestamp))
         return {'id': record_id, 'assessment_id': assessment_id, 'created_at': timestamp,
                 'status': 'simulated', 'message': 'Received by the local test receiver. No employer received this application.'}
+
+    def saved_jobs(self):
+        with self.connect() as db:
+            rows = db.execute('SELECT id, payload, created_at FROM saved_jobs ORDER BY created_at DESC').fetchall()
+        results = []
+        for row in rows:
+            data = json.loads(row['payload'])
+            data.setdefault('id', row['id'])
+            data['saved_at'] = row['created_at']
+            results.append(data)
+        return results
+
+    def saved_job(self, job_id):
+        with self.connect() as db:
+            row = db.execute('SELECT payload, created_at FROM saved_jobs WHERE id=?', (job_id,)).fetchone()
+        if not row:
+            return None
+        data = json.loads(row['payload'])
+        data['saved_at'] = row['created_at']
+        return data
+
+    def save_saved_job(self, job):
+        data = job.model_dump() if hasattr(job, 'model_dump') else dict(job)
+        timestamp = now()
+        with self.connect() as db:
+            existing = db.execute('SELECT created_at FROM saved_jobs WHERE id=?', (data['id'],)).fetchone()
+            created_at = existing['created_at'] if existing else timestamp
+            db.execute('INSERT OR REPLACE INTO saved_jobs VALUES (?,?,?)',
+                       (data['id'], json.dumps(data), created_at))
+        return {**data, 'saved_at': created_at}
+
+    def delete_saved_job(self, job_id):
+        with self.connect() as db:
+            cur = db.execute('DELETE FROM saved_jobs WHERE id=?', (job_id,))
+        return cur.rowcount > 0

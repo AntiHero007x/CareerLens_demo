@@ -108,6 +108,7 @@ def create_app(settings=None, ai=None):
                               'confirmed': candidate['confirmed'], 'profile_version': candidate['profile_version'],
                               'updated_at': candidate['updated_at'], 'has_original': Path(candidate['upload_path']).is_file()} if candidate else None,
                 'history': [public_record(r) for r in history],
+                'saved_jobs': store.saved_jobs(),
                 'gemini_configured': bool(settings.gemini_keys()), 'model': settings.gemini_model,
                 'sources': {'greenhouse': settings.greenhouse_boards, 'lever': settings.lever_boards,
                             'ashby': settings.ashby_boards, 'workable': settings.workable_boards},
@@ -174,7 +175,7 @@ def create_app(settings=None, ai=None):
         previous = assessment_required(reuse_assessment) if reuse_assessment else None
         if previous and previous['job']['id'] != job_id:
             raise HTTPException(400, 'The saved assessment belongs to a different job.')
-        raw = previous['job'] if previous else store.job(job_id)
+        raw = previous['job'] if previous else (store.job(job_id) or store.saved_job(job_id))
         if not raw:
             raise HTTPException(404, 'Find this job again before analysing it.')
         if expected_job and expected_job != job_version(raw):
@@ -266,6 +267,20 @@ def create_app(settings=None, ai=None):
         if not Path(record['tailored_path']).is_file():
             raise HTTPException(409, 'The attached PDF is missing. Prepare another resume first.')
         return store.save_simulation(uuid4().hex, record_id, answers.model_dump())
+
+    @app.get('/api/saved-jobs')
+    def list_saved_jobs():
+        return store.saved_jobs()
+
+    @app.post('/api/saved-jobs')
+    def save_job_endpoint(job: Job):
+        return store.save_saved_job(job)
+
+    @app.delete('/api/saved-jobs/{job_id}')
+    def delete_saved_job_endpoint(job_id: str):
+        if not store.delete_saved_job(job_id):
+            raise HTTPException(404, 'Saved job not found.')
+        return {'deleted': True, 'id': job_id}
 
     app.mount('/static', StaticFiles(directory=ROOT / 'app' / 'static'), name='static')
 

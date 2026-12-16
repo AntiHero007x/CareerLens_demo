@@ -558,7 +558,8 @@ function closeJobPanel(restoreFocus=true, updateHash=true){
     history.replaceState(null,'',`${location.pathname}${location.search}#jobs`);
   }
   const target=panelTrigger&&document.contains(panelTrigger)?panelTrigger:null;panelTrigger=null;
-  if(restoreFocus&&target)target.focus({preventScroll:true});
+  if(state.jobsTab==='saved'&&currentRoute()==='jobs')render();
+  if(restoreFocus&&target&&document.contains(target))target.focus({preventScroll:true});
 }
 function navigatePanel(delta){
   const list=activeJobList();
@@ -716,12 +717,42 @@ async function previewPDF(url,title='Resume preview') {
 async function refresh() {
   const [data,health]=await Promise.all([api('/api/state'),api('/api/health').catch(()=>null)]);
   state.health=health||state.health;
-  state.candidate=data.candidate;state.history=data.history;state.configured=data.gemini_configured;state.model=data.model;state.scoringVersion=Number(data.scoring_version)||1;
+  state.candidate=data.candidate;state.history=data.history;state.savedJobs=data.saved_jobs||[];state.configured=data.gemini_configured;state.model=data.model;state.scoringVersion=Number(data.scoring_version)||1;
   state.history.forEach(r=>state.records.set(r.id,r));
   if(state.candidate&&!state.fetched)state.filters.role=state.candidate.preferred_role;
   setSidebar();
 }
 
+function syncBookmarkUI(id){
+  const saved=isJobSaved(id);
+  const job=findJobById(id);
+  $$('[data-action="bookmark-job"]').forEach(btn=>{
+    if(btn.dataset.id!==id)return;
+    btn.classList.toggle('is-saved',saved);
+    btn.setAttribute('aria-pressed',saved?'true':'false');
+    if(job)btn.setAttribute('aria-label',`${saved?'Remove saved':'Save'} ${job.title} at ${job.company}`);
+    btn.innerHTML=icon(saved?'bookmarkFilled':'bookmark');
+  });
+  const tabChip=$('.jobs-tab[data-tab="saved"] .tab-count-chip');
+  if(tabChip)tabChip.textContent=String(state.savedJobs.length);
+}
+async function toggleBookmark(id){
+  const wasSaved=isJobSaved(id);
+  try{
+    if(wasSaved){
+      await api(`/api/saved-jobs/${encodeURIComponent(id)}`,{method:'DELETE'});
+      state.savedJobs=state.savedJobs.filter(j=>j.id!==id);
+      toast('Removed from saved roles.');
+    }else{
+      const job=findJobById(id);if(!job)return;
+      const saved=await api('/api/saved-jobs',{method:'POST',body:JSON.stringify(job)});
+      state.savedJobs=[saved,...state.savedJobs.filter(j=>j.id!==id)];
+      toast('Role saved.');
+    }
+    if(state.jobsTab==='saved'&&!state.panelJobId){render();}
+    else{syncBookmarkUI(id);}
+  }catch(e){toast(e.message,true);}
+}
 async function discoverJobs(form=null) {
   if(isBusy()||state.uploading)return;
   if(!state.candidate){openUpload();return;}
@@ -798,7 +829,7 @@ document.addEventListener('click',async event=>{
   }
   if(action==='analyse-job'){event.stopPropagation();if(state.panelJobId)closeJobPanel(false);await analyseJob(button.dataset.id);return;}
   if(action==='share-job'){event.stopPropagation();const job=findJobById(button.dataset.id);if(job?.url)await copyValue(job.url,'Link copied');return;}
-  if(action==='bookmark-job'){event.stopPropagation();return;}
+  if(action==='bookmark-job'){event.stopPropagation();await toggleBookmark(button.dataset.id);return;}
   if(action==='prepare-updated'){await analyseJob(state.record.job.id,state.record.id);return;}
   if(action==='edit-profile'){if(isBusy()||state.uploading){toast('Wait for the current operation to finish.');return;}state.editing=true;go('resume');render();return;}
   if(action==='cancel-edit'){state.editing=false;state.dirty=false;render();return;}
