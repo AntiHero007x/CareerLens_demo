@@ -27,6 +27,8 @@ const paths = {
   mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7"/>',
   github:'<path d="M9 19c-4 1.5-4-2.5-6-3m12 6v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/>',
   eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  eyeOff:'<path d="m3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A10.8 10.8 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.8M6.2 6.2C3.6 8 2 12 2 12s4 7 10 7c1 0 2-.2 2.9-.6"/>',
+  person:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   send:'<path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/>',
   copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
   share:'<path d="M12 3v12m-4-8 4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
@@ -73,7 +75,7 @@ let panelTrigger=null;
 const state = {candidate:null,history:[],jobs:[],savedJobs:[],jobsTab:'all',logos:{},sources:[],fetched:null,fetchedCount:0,panelJobId:null,record:null,
   tab:'analysis',editing:false,busy:null,error:'',selectedFile:null,uploading:false,configured:false,model:'',scoringVersion:1,
   filters:{role:'Software Developer Intern',location:'',entry_only:false},records:new Map(),receipt:null,
-  health:null,dirty:false,loadingStep:0,loadingTimer:null,historyQuery:'',historyStatus:'all'};
+  health:null,dirty:false,loadingStep:0,loadingTimer:null,historyQuery:'',historyStatus:'all',authMode:'signin'};
 
 function hydrateIcons(root=document) {$$('[data-icon]',root).forEach(el=>el.innerHTML=icon(el.dataset.icon));}
 hydrateIcons();
@@ -125,7 +127,8 @@ function showAuthGate(message='') {
   $('#sidebar-name').textContent='Not signed in';$('#avatar').textContent='G';
   const sub=$('#sidebar-sub');if(sub)sub.textContent='Sign-in required';
   $('#connection').innerHTML='<span class="live-dot"></span>Signed out';$('#connection').classList.remove('needs-key');
-  main.innerHTML=`<div class="auth-gate"><div class="auth-card panel"><a class="auth-back" href="#welcome">${icon('back')}Back to CareerLens</a><span class="auth-mark">${icon('shield')}</span><div class="eyebrow">SECURE ACCESS</div><h1>Sign in to CareerLens.</h1><p>Use your ${window.CareerLensAuth?.github?'Google or GitHub':'Google'} account to open your workspace. Your resume and saved roles stay in the local data folder.</p>${message?notice(message,'warning'):''}<button class="button button-primary auth-google" type="button" data-action="signin" data-provider="google">${icon('mail')}Continue with Google</button>${window.CareerLensAuth?.github?`<button class="button auth-github" type="button" data-action="signin" data-provider="github">${icon('github')}Continue with GitHub</button>`:''}<div id="auth-error"></div><small class="auth-note">${icon('lock')} Firebase Authentication handles sign-in. Your local server checks your sign-in token on every request.</small></div></div>`;
+  state.authMode='signin';
+  main.innerHTML=renderAuthGate(message);
 }
 async function downloadWithAuth(url){
   const response=await fetch(url,{headers:await authHeaders()});
@@ -977,8 +980,44 @@ function render() {
   if(welcome)initWelcomeMotion();else teardownWelcomeMotion();
 }
 
-function renderAuthGate() {
-  return `<div class="auth-gate"><div class="auth-card panel"><a class="auth-back" href="#welcome">${icon('back')}Back to CareerLens</a><span class="auth-mark">${icon('shield')}</span><div class="eyebrow">SECURE ACCESS</div><h1>Sign in to CareerLens.</h1><p>Use your ${window.CareerLensAuth?.github?'Google or GitHub':'Google'} account to open your workspace. Your resume and saved roles stay in the local data folder.</p><button class="button button-primary auth-google" type="button" data-action="signin" data-provider="google">${icon('mail')}Continue with Google</button>${window.CareerLensAuth?.github?`<button class="button auth-github" type="button" data-action="signin" data-provider="github">${icon('github')}Continue with GitHub</button>`:''}<div id="auth-error"></div><small class="auth-note">${icon('lock')} Firebase Authentication handles sign-in. Your local server checks your sign-in token on every request.</small></div></div>`;
+function renderAuthGate(message='') {
+  const signup=state.authMode==='signup';
+  const github=window.CareerLensAuth?.github;
+  return `<div class="auth-page">
+    <header class="auth-header"><a class="auth-brand" href="#welcome" aria-label="CareerLens home"><span class="auth-brand-mark">C</span><span>CareerLens<span class="auth-brand-dot">.</span></span></a><span class="auth-local-badge"><span></span>Local-first workspace</span><a class="auth-back" href="#welcome">${icon('back')}Back to home</a></header>
+    <div class="auth-layout">
+      <section class="auth-story" aria-label="CareerLens workspace overview">
+        <div class="auth-eyebrow">CAREERLENS WORKSPACE</div>
+        <h1>Your job search,<br><em>sharpened.</em></h1>
+        <p class="auth-story-copy">Sync live company boards, see exact skill overlap at a glance, and tailor resumes with zero invented claims.</p>
+        <div class="auth-preview-stack">
+          <article class="auth-preview-card auth-job-preview"><div class="auth-preview-top"><span class="auth-company-icon">S</span><div><strong>Design Engineer</strong><small>Spotify · New York, NY</small></div><span class="auth-match">Strong match</span></div><div class="auth-match-line"><span>7 of 8 skills match</span><span>88%</span></div><div class="auth-match-bar"><i></i></div><div class="auth-preview-bottom"><span>Ashby Direct</span><span class="auth-skill-chip">Product design</span><span class="auth-skill-chip">React</span><span class="auth-skill-chip">Prototyping</span></div></article>
+          <article class="auth-preview-card auth-fact-preview"><span class="auth-fact-icon">${icon('shield')}</span><div class="auth-fact-copy"><strong>Fact-locked PDF tailoring</strong><small>Every bullet stays anchored to your real resume</small></div><span class="auth-fluff">0% fluff</span></article>
+        </div>
+        <div class="auth-boards"><span>LIVE BOARDS</span><strong>Greenhouse</strong><strong>Lever</strong><strong>Ashby</strong><strong>Workable</strong></div>
+      </section>
+      <section class="auth-form-card" aria-labelledby="auth-title">
+        <div class="auth-form-eyebrow">LOCAL WORKSPACE</div><h2 id="auth-title">${signup?'Create your workspace.':'Sign in to your search.'}</h2><p class="auth-form-intro">${signup?'Create an account to keep your search moving.':'Your next opportunity is one step away.'}</p>
+        <div class="auth-tabs" role="tablist" aria-label="Account access"><button type="button" role="tab" id="auth-tab-signin" aria-selected="${!signup}" aria-controls="auth-panel-signin" data-action="auth-mode" data-mode="signin" class="${!signup?'active':''}">Sign in</button><button type="button" role="tab" id="auth-tab-signup" aria-selected="${signup}" aria-controls="auth-panel-signup" data-action="auth-mode" data-mode="signup" class="${signup?'active':''}">Sign up</button></div>
+        <div class="auth-socials"><button class="auth-social-button" type="button" data-action="signin" data-provider="google"><span class="auth-google-g">G</span>Continue with Google</button>${github?`<button class="auth-social-button auth-social-github" type="button" data-action="signin" data-provider="github">${icon('github')}GitHub</button>`:''}</div>
+        <div class="auth-divider"><span>or with email</span></div>
+        <div id="auth-error" aria-live="polite">${message?`<div class="auth-message" role="status">${esc(message)}</div>`:''}</div>
+        <form id="panel-signin" class="auth-email-form" role="tabpanel" aria-labelledby="auth-tab-signin" ${signup?'hidden':''}>
+          <label for="signin-email">Email address</label><input id="signin-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+          <div class="auth-password-label"><label for="signin-password">Password</label><button type="button" class="auth-text-button" data-action="forgot-password">Forgot password?</button></div><div class="auth-password-wrap"><input id="signin-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required><button type="button" class="auth-eye" data-action="toggle-password" data-target="signin-password" aria-label="Show password">${icon('eye')}</button></div>
+          <button type="submit" class="auth-submit">Sign in <span>${icon('arrow')}</span></button>
+        </form>
+        <form id="panel-signup" class="auth-email-form" role="tabpanel" aria-labelledby="auth-tab-signup" ${signup?'':'hidden'}>
+          <label for="signup-name">Full name</label><input id="signup-name" name="name" type="text" autocomplete="name" placeholder="Your name" maxlength="120" required>
+          <label for="signup-email">Email address</label><input id="signup-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+          <label for="signup-password">Create password</label><div class="auth-password-wrap"><input id="signup-password" name="password" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required><button type="button" class="auth-eye" data-action="toggle-password" data-target="signup-password" aria-label="Show password">${icon('eye')}</button></div>
+          <button type="submit" class="auth-submit">Create account <span>${icon('arrow')}</span></button>
+        </form>
+        <p class="auth-switch-copy">${signup?'Already have an account?':'New to CareerLens?'} <button type="button" data-action="auth-mode" data-mode="${signup?'signin':'signup'}">${signup?'Sign in':'Create an account'}</button></p>
+      </section>
+    </div>
+    <footer class="auth-footer"><span>Local SQLite storage <i>·</i> 0 invented claims</span><span>CareerLens <i>·</i> Private Workspace</span></footer>
+  </div>`;
 }
 
 function renderOverview() {
@@ -1489,6 +1528,27 @@ document.addEventListener('click',async event=>{
     catch(e){if(err)err.innerHTML=`<div class="field-error" role="alert">${esc(e.message)}</div>`;button.disabled=false;}
     return;
   }
+  if(action==='auth-mode'){
+    state.authMode=button.dataset.mode==='signup'?'signup':'signin';
+    const error=$('#auth-error');if(error)error.innerHTML='';
+    render();
+    return;
+  }
+  if(action==='toggle-password'){
+    const input=$(`#${CSS.escape(button.dataset.target||'')}`);if(!input)return;
+    const show=input.type==='password';input.type=show?'text':'password';
+    button.setAttribute('aria-label',show?'Hide password':'Show password');button.innerHTML=icon(show?'eyeOff':'eye');
+    return;
+  }
+  if(action==='forgot-password'){
+    const email=$('#signin-email')?.value.trim();const error=$('#auth-error');
+    if(!email){if(error)error.innerHTML='<div class="field-error" role="alert">Enter your email address first.</div>';$('#signin-email')?.focus();return;}
+    button.disabled=true;if(error)error.innerHTML='';
+    try{await window.CareerLensAuth.resetPassword(email);if(error)error.innerHTML='<div class="auth-message" role="status">If an account exists for that email, a password reset link is on its way.</div>';}
+    catch(e){if(error)error.innerHTML=`<div class="field-error" role="alert">${esc(e.message)}</div>`;}
+    finally{button.disabled=false;}
+    return;
+  }
   if(action==='signout'){
     const auth=window.CareerLensAuth;if(!auth?.enabled)return;
     try{await auth.signOut();}catch{}
@@ -1546,8 +1606,19 @@ document.addEventListener('click',async event=>{
 
 document.addEventListener('submit',async event=>{
   const form=event.target;
-  if(!['upload-form','search-form','profile-form','review-form'].includes(form.id))return;
+  if(!['upload-form','search-form','profile-form','review-form','panel-signin','panel-signup'].includes(form.id))return;
   event.preventDefault();
+  if(form.id==='panel-signin'||form.id==='panel-signup'){
+    const button=$('button[type="submit"]',form);const error=$('#auth-error');
+    button.disabled=true;error.innerHTML='';
+    try{
+      const data=new FormData(form),auth=window.CareerLensAuth;
+      if(form.id==='panel-signin')await auth.signInWithEmail(String(data.get('email')).trim(),String(data.get('password')));
+      else await auth.signUpWithEmail(String(data.get('name')).trim(),String(data.get('email')).trim(),String(data.get('password')));
+      history.replaceState(null,'',`${location.pathname}${location.search}#overview`);await boot();
+    }catch(e){error.innerHTML=`<div class="field-error" role="alert">${esc(e.message)}</div>`;button.disabled=false;}
+    return;
+  }
   if(form.id==='search-form'){await discoverJobs(form);return;}
   if(form.id==='upload-form'){
     if(state.uploading||isBusy())return;
@@ -1761,7 +1832,8 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&$('#sidebar').classList.contains('open')){$('#sidebar').classList.remove('open');$('.mobile-menu').setAttribute('aria-expanded','false');updateSidebarAccess();$('.mobile-menu').focus();}
 
   const zone=e.target.closest('[data-drop]');if(zone&&e.target===zone&&['Enter',' '].includes(e.key)){e.preventDefault();zone.dataset.drop==='modal'?$('#resume-file').click():openUpload();}
-  const tab=e.target.closest('[role="tab"]');if(tab&&['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const tabs=$$('[role="tab"]'),i=tabs.indexOf(tab);let next=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;state.tab=tabs[next].dataset.tab;render();$(`#tab-${state.tab}`).focus();}
+  const tab=e.target.closest('[role="tab"]');if(tab&&tab.closest('.auth-tabs')&&['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const tabs=$$('.auth-tabs [role="tab"]'),i=tabs.indexOf(tab);let next=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;state.authMode=tabs[next].dataset.mode;render();$(`#auth-tab-${state.authMode}`)?.focus();return;}
+  if(tab&&['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const tabs=$$('[role="tab"]'),i=tabs.indexOf(tab);let next=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;state.tab=tabs[next].dataset.tab;render();$(`#tab-${state.tab}`).focus();}
 });
 $('.skip-link').addEventListener('click',e=>{e.preventDefault();main.focus();});
 document.addEventListener('click',e=>{
