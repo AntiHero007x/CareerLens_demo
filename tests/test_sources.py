@@ -2,7 +2,7 @@ import asyncio
 import httpx
 from app.models import Job, DiscoverRequest
 from app.config import Settings
-from app.sources import greenhouse,lever
+from app.sources import ashby, greenhouse, lever, workable
 from app.services.discovery import rank_jobs, discover
 
 
@@ -20,6 +20,20 @@ def test_adapters_parse_documented_payloads():
     asyncio.run(run())
 
 
+def test_ashby_and_workable_adapters_parse_payloads():
+    def handler(request):
+        if 'ashbyhq' in str(request.url):
+            return httpx.Response(200,json={'jobs':[{'id':'a1','title':'Software Intern','location':'Remote','jobUrl':'https://jobs.ashbyhq.com/demo/a1','descriptionHtml':'<p>Python and SQL</p>','employmentType':'Intern','isListed':True},{'id':'a2','title':'Hidden','location':'Remote','jobUrl':'https://jobs.ashbyhq.com/demo/a2','isListed':False}]})
+        return httpx.Response(200,json={'name':'Demo Co','jobs':[{'shortcode':'w1','title':'Backend Intern','url':'https://apply.workable.com/demo/j/w1','city':'Pune','country':'India','telecommuting':True,'employment_type':'Internship','description':'<p>Python required</p>','requirements':'<ul><li>SQL</li></ul>'}]})
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            a=await ashby.fetch(client,'demo'); w=await workable.fetch(client,'demo')
+            assert len(a)==1 and a[0].source=='ashby' and 'Python and SQL' in a[0].description
+            assert w[0].source=='workable' and w[0].company=='Demo Co' and 'SQL' in w[0].description
+            assert w[0].location.startswith('Remote')
+    asyncio.run(run())
+
+
 def test_filter_rank_deduplicate(profile):
     def job(id,title,location='Remote'):
         return Job(id=id,source='lever',board='demo',title=title,company='Demo',location=location,
@@ -34,7 +48,7 @@ def test_filter_rank_deduplicate(profile):
 def test_source_failure_is_visible(profile,monkeypatch,tmp_path):
     async def fail(*args):raise httpx.ConnectError('Test failure')
     monkeypatch.setattr(greenhouse,'fetch',fail)
-    result=asyncio.run(discover(Settings(_env_file=None,data_dir=tmp_path,greenhouse_boards='demo',lever_boards=''),profile,DiscoverRequest(role='Developer')))
+    result=asyncio.run(discover(Settings(_env_file=None,data_dir=tmp_path,greenhouse_boards='demo',lever_boards='',ashby_boards='',workable_boards=''),profile,DiscoverRequest(role='Developer')))
     assert result['jobs']==[]
     assert result['sources'][0]['ok'] is False
 

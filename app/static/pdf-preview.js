@@ -10,14 +10,14 @@ export function closePreview() {
   task?.destroy();task=null;documentProxy=null;
 }
 
-export async function openPreview(url) {
+export async function openPreview(url, headers = {}) {
   closePreview();
   const token=generation;
   const stage=document.querySelector('#pdf-stage');
   if(!stage)return;
   stage.innerHTML='<div class="pdf-loading" role="status"><span class="spinner"></span>Rendering your PDF…</div>';
   try {
-    task=getDocument({url,cMapUrl:'/static/vendor/pdfjs/cmaps/',cMapPacked:true,
+    task=getDocument({url,httpHeaders:headers,cMapUrl:'/static/vendor/pdfjs/cmaps/',cMapPacked:true,
       standardFontDataUrl:'/static/vendor/pdfjs/standard_fonts/',wasmUrl:'/static/vendor/pdfjs/wasm/',
       isEvalSupported:false,useWasm:false,disableFontFace:true});
     documentProxy=await task.promise;

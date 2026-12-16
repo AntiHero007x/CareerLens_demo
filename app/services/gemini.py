@@ -1,6 +1,7 @@
 """Native PDF extraction, evidenced requirements, and conservative fact-based tailoring."""
 import json
 import re
+import time
 
 from google import genai
 from google.genai import types, errors
@@ -70,12 +71,36 @@ def wording_is_grounded(source, rewrite):
 class Gemini:
     def __init__(self, settings):
         self.settings = settings
+        self.key_index = 0
 
     def ask(self, schema, prompt, pdf=None):
-        if not self.settings.gemini_api_key:
+        keys = self.settings.gemini_keys()
+        if not keys:
             raise AIError('Add GEMINI_API_KEY to your local .env file and restart CareerLens.', 503)
+        start = self.key_index % len(keys)
+        last = None
+        for step in range(len(keys)):
+            index = (start + step) % len(keys)
+            for retry in range(3):
+                try:
+                    result = self._ask_with_key(keys[index], schema, prompt, pdf)
+                    self.key_index = index
+                    return result
+                except AIError as exc:
+                    last = exc
+                    # A busy or limited key may work after a short pause.
+                    if exc.status in (502, 503) and retry < 2:
+                        time.sleep(retry + 1)
+                        continue
+                    break
+            # Key-specific problems: try the next key, if there is one.
+            if last.status not in (429, 502, 503):
+                raise last
+        raise last
+
+    def _ask_with_key(self, api_key, schema, prompt, pdf=None):
         try:
-            with genai.Client(api_key=self.settings.gemini_api_key,
+            with genai.Client(api_key=api_key,
                               http_options=types.HttpOptions(timeout=120_000)) as client:
                 contents = [prompt]
                 if pdf:
@@ -97,13 +122,15 @@ class Gemini:
             code = getattr(exc, 'code', 500)
             if code in (401, 403):
                 raise AIError('Gemini rejected the API key or project permissions. Check your local .env and AI Studio.', 503) from None
-            if code in (402, 429):
-                raise AIError('Gemini quota or billing limit reached. Check credits and rate limits in AI Studio, then try again.', 429) from None
+            if code == 402:
+                raise AIError('Gemini credits for this key are used up. Add a key from a free-tier project in AI Studio, or add another key to GEMINI_API_KEYS in .env, then restart.', 429) from None
+            if code == 429:
+                raise AIError('Gemini rate limit reached for this key. Wait about a minute and try again. You can also add more keys to GEMINI_API_KEYS in .env.', 429) from None
             if code == 404:
-                raise AIError('The configured Gemini model is unavailable. Update GEMINI_MODEL in .env.', 503) from None
+                raise AIError('The configured Gemini model is unavailable for this key. Change GEMINI_MODEL in .env to a model your project can use, then restart.', 503) from None
             if code == 400:
-                raise AIError('Gemini could not process this request. Check the PDF and configured model.', 422) from None
-            raise AIError('Gemini is temporarily unavailable. Your saved work is safe; try again shortly.') from None
+                raise AIError('Gemini could not process this request. Check the PDF and the configured model, then try again.', 422) from None
+            raise AIError('Gemini is busy right now (the free model has high demand). CareerLens retried automatically. Wait a few seconds and try again. Your saved work is safe.', 502) from None
         except ValidationError:
             raise AIError('Gemini returned an incomplete structured response. Please try again.') from None
         except Exception:

@@ -38,7 +38,7 @@ class ProfileUpdate(BaseModel):
 
 class Job(BaseModel):
     id: str
-    source: Literal['greenhouse', 'lever']
+    source: Literal['greenhouse', 'lever', 'ashby', 'workable']
     board: str
     title: str
     company: str
