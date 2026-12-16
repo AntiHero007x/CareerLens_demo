@@ -1137,6 +1137,17 @@ html.welcome-route main{max-width:none;margin:0;padding:0}
 .coverage-panel{padding:22px 24px;border-radius:16px}
 .coverage-big{font-size:44px}
 .coverage-big>span{font-size:22px}
+.score-skills{margin-top:20px}
+.score-skills h4{margin-bottom:9px}
+.gap-intro,.gap-empty{font-size:12.5px;line-height:1.6;margin:0 0 10px;color:var(--muted)}
+.gap-list{display:grid;gap:9px}
+.gap-item{padding:11px 12px;border:1px solid #EAD9B8;border-radius:9px;background:#FFFCF5;min-width:0}
+.gap-item-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.gap-item-head strong{font-size:13px;overflow-wrap:anywhere}
+.gap-item-head span{font-size:10px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--amber-ink);white-space:nowrap}
+.gap-source,.gap-guidance{font-size:11.5px;line-height:1.55;margin-top:7px;overflow-wrap:anywhere}
+.gap-source{color:var(--text-body)}
+.gap-guidance{color:var(--muted)}
 .section-header{margin-bottom:14px}
 .section-header h2,.analysis-panel .section-header h2{font-size:17px}
 .button{min-height:36px;padding:7px 14px;font-size:13px}
