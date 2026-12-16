@@ -100,7 +100,7 @@ class Gemini:
 
     def _ask_with_key(self, api_key, schema, prompt, pdf=None):
         try:
-                with genai.Client(api_key=api_key,
+            with genai.Client(api_key=api_key,
                               http_options=types.HttpOptions(timeout=60_000)) as client:
                 contents = [prompt]
                 if pdf:
