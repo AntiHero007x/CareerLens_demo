@@ -717,7 +717,7 @@ async function previewPDF(url,title='Resume preview') {
 async function refresh() {
   const [data,health]=await Promise.all([api('/api/state'),api('/api/health').catch(()=>null)]);
   state.health=health||state.health;
-  state.candidate=data.candidate;state.history=data.history;state.savedJobs=data.saved_jobs||[];state.configured=data.gemini_configured;state.model=data.model;state.scoringVersion=Number(data.scoring_version)||1;
+  state.candidate=data.candidate;state.history=data.history;state.savedJobs=data.saved_jobs||[];state.logos=data.logos||{};state.configured=data.gemini_configured;state.model=data.model;state.scoringVersion=Number(data.scoring_version)||1;
   state.history.forEach(r=>state.records.set(r.id,r));
   if(state.candidate&&!state.fetched)state.filters.role=state.candidate.preferred_role;
   setSidebar();

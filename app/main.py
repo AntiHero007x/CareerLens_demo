@@ -21,6 +21,7 @@ from app.services.export import resume_text, resume_docx
 from app.services.scoring import SCORING_VERSION, coverage, profile_text, readability
 from app.services.discovery import discover
 from app.services.content import clean_profile
+from app.sources import available_logos, logo_url
 
 MAX_UPLOAD = 10 * 1024 * 1024
 
@@ -108,7 +109,8 @@ def create_app(settings=None, ai=None):
                               'confirmed': candidate['confirmed'], 'profile_version': candidate['profile_version'],
                               'updated_at': candidate['updated_at'], 'has_original': Path(candidate['upload_path']).is_file()} if candidate else None,
                 'history': [public_record(r) for r in history],
-                'saved_jobs': store.saved_jobs(),
+                'saved_jobs': [{**j, 'logo_url': logo_url(j.get('company', ''), j.get('board'))} for j in store.saved_jobs()],
+                'logos': available_logos(),
                 'gemini_configured': bool(settings.gemini_keys()), 'model': settings.gemini_model,
                 'sources': {'greenhouse': settings.greenhouse_boards, 'lever': settings.lever_boards,
                             'ashby': settings.ashby_boards, 'workable': settings.workable_boards},
@@ -166,7 +168,7 @@ def create_app(settings=None, ai=None):
             if latest['profile_version'] != candidate['profile_version']:
                 raise HTTPException(409, 'Your profile changed during discovery. Find jobs again.')
             store.save_jobs(result['jobs'])
-        return {**result, 'jobs': [{**j.model_dump(), 'job_version': job_version(j.model_dump())} for j in result['jobs']], 'fetched_at': now()}
+        return {**result, 'jobs': [{**j.model_dump(), 'job_version': job_version(j.model_dump()), 'logo_url': logo_url(j.company, j.board)} for j in result['jobs']], 'fetched_at': now()}
 
     @app.post('/api/jobs/{job_id}/analyse')
     async def analyse_job(job_id: str, reuse_assessment: str | None = None,
@@ -270,11 +272,12 @@ def create_app(settings=None, ai=None):
 
     @app.get('/api/saved-jobs')
     def list_saved_jobs():
-        return store.saved_jobs()
+        return [{**j, 'logo_url': logo_url(j.get('company', ''), j.get('board'))} for j in store.saved_jobs()]
 
     @app.post('/api/saved-jobs')
     def save_job_endpoint(job: Job):
-        return store.save_saved_job(job)
+        saved = store.save_saved_job(job)
+        return {**saved, 'logo_url': logo_url(saved.get('company', ''), saved.get('board'))}
 
     @app.delete('/api/saved-jobs/{job_id}')
     def delete_saved_job_endpoint(job_id: str):
