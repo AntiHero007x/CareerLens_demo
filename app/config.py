@@ -11,10 +11,15 @@ class Settings(BaseSettings):
     gemini_api_key: str = ''
     gemini_api_keys: str = ''
     gemini_model: str = 'gemini-3.1-flash-lite'
-    greenhouse_boards: str = 'stripe,cloudflare'
+    greenhouse_boards: str = 'stripe,cloudflare,anthropic,figma,databricks,airbnb,discord,vercel'
     lever_boards: str = 'spotify'
-    ashby_boards: str = 'ramp'
+    ashby_boards: str = 'ramp,openai,notion,linear,perplexity'
     workable_boards: str = 'hsi-1'
+    firebase_project_id: str = ''
+    firebase_api_key: str = ''
+    firebase_auth_domain: str = ''
+    firebase_app_id: str = ''
+    firebase_github_enabled: bool = False
     data_dir: Path = ROOT / 'data'
 
     def gemini_keys(self):

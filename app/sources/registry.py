@@ -6,8 +6,18 @@ LOGOS_DIR = Path(__file__).resolve().parent.parent / 'static' / 'logos'
 SOURCE_REGISTRY = [
     {'source': 'greenhouse', 'board': 'stripe', 'company': 'Stripe', 'slug': 'stripe', 'domain': 'stripe.com'},
     {'source': 'greenhouse', 'board': 'cloudflare', 'company': 'Cloudflare', 'slug': 'cloudflare', 'domain': 'cloudflare.com'},
+    {'source': 'greenhouse', 'board': 'anthropic', 'company': 'Anthropic', 'slug': 'anthropic', 'domain': 'anthropic.com'},
+    {'source': 'greenhouse', 'board': 'figma', 'company': 'Figma', 'slug': 'figma', 'domain': 'figma.com'},
+    {'source': 'greenhouse', 'board': 'databricks', 'company': 'Databricks', 'slug': 'databricks', 'domain': 'databricks.com'},
+    {'source': 'greenhouse', 'board': 'airbnb', 'company': 'Airbnb', 'slug': 'airbnb', 'domain': 'airbnb.com'},
+    {'source': 'greenhouse', 'board': 'discord', 'company': 'Discord', 'slug': 'discord', 'domain': 'discord.com'},
+    {'source': 'greenhouse', 'board': 'vercel', 'company': 'Vercel', 'slug': 'vercel', 'domain': 'vercel.com'},
     {'source': 'lever', 'board': 'spotify', 'company': 'Spotify', 'slug': 'spotify', 'domain': 'spotify.com'},
     {'source': 'ashby', 'board': 'ramp', 'company': 'Ramp', 'slug': 'ramp', 'domain': 'ramp.com'},
+    {'source': 'ashby', 'board': 'openai', 'company': 'OpenAI', 'slug': 'openai', 'domain': 'openai.com'},
+    {'source': 'ashby', 'board': 'notion', 'company': 'Notion', 'slug': 'notion', 'domain': 'notion.so'},
+    {'source': 'ashby', 'board': 'linear', 'company': 'Linear', 'slug': 'linear', 'domain': 'linear.app'},
+    {'source': 'ashby', 'board': 'perplexity', 'company': 'Perplexity', 'slug': 'perplexity', 'domain': 'perplexity.ai'},
     {'source': 'workable', 'board': 'hsi-1', 'company': 'HSI', 'slug': 'hsi', 'domain': 'hsi.com'},
 ]
 

@@ -36,6 +36,13 @@ def create_app(settings=None, ai=None):
     app.state.gemini = gemini
     app.state.ai_lock = asyncio.Lock()
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=['localhost', '127.0.0.1', '[::1]', 'testserver'])
+    firebase_enabled = bool(settings.firebase_project_id and settings.firebase_api_key and settings.firebase_auth_domain)
+    public_api = {'/api/health', '/api/auth/config'}
+
+    def verify_firebase_token(token):
+        from google.auth.transport.requests import Request as GoogleRequest
+        from google.oauth2 import id_token
+        return id_token.verify_firebase_token(token, GoogleRequest(), audience=settings.firebase_project_id)
 
     @app.middleware('http')
     async def local_security(request: Request, call_next):
@@ -43,11 +50,29 @@ def create_app(settings=None, ai=None):
             origin = request.headers.get('origin')
             if origin and origin != str(request.base_url).rstrip('/'):
                 return JSONResponse({'detail': 'Cross-origin writes are disabled for this local application.'}, status_code=403)
+        if firebase_enabled and request.url.path.startswith('/api/') and request.url.path not in public_api:
+            header = request.headers.get('authorization', '')
+            token = header[7:].strip() if header.lower().startswith('bearer ') else ''
+            if not token:
+                return JSONResponse({'detail': 'Sign in with Google to continue.'}, status_code=401)
+            try:
+                claims = await run_in_threadpool(verify_firebase_token, token)
+            except Exception:
+                return JSONResponse({'detail': 'Your sign-in expired or is not valid. Sign in again.'}, status_code=401)
+            request.state.user = {'uid': claims.get('user_id') or claims.get('sub', ''),
+                                  'email': claims.get('email', ''), 'name': claims.get('name', '')}
         response = await call_next(request)
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['Referrer-Policy'] = 'no-referrer'
         response.headers['X-Frame-Options'] = 'SAMEORIGIN'
-        response.headers['Content-Security-Policy'] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"
+        csp = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"
+        if firebase_enabled:
+            csp = ("default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self'; "
+                   "img-src 'self' data: https://lh3.googleusercontent.com; "
+                   "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com; "
+                   "frame-src 'self' https://accounts.google.com https://*.firebaseapp.com https://*.web.app; "
+                   "object-src 'none'; base-uri 'none'; form-action 'self'")
+        response.headers['Content-Security-Policy'] = csp
         if request.url.path.startswith('/api/'):
             response.headers['Cache-Control'] = 'no-store'
         return response
@@ -101,8 +126,16 @@ def create_app(settings=None, ai=None):
     def health():
         return {'status': 'ok', 'gemini_configured': bool(settings.gemini_keys()), 'key_count': len(settings.gemini_keys()), 'model': settings.gemini_model}
 
+    @app.get('/api/auth/config')
+    def auth_config():
+        return {'enabled': firebase_enabled, 'apiKey': settings.firebase_api_key if firebase_enabled else '',
+                'authDomain': settings.firebase_auth_domain if firebase_enabled else '',
+                'projectId': settings.firebase_project_id if firebase_enabled else '',
+                'appId': settings.firebase_app_id if firebase_enabled else '',
+                'github': bool(firebase_enabled and settings.firebase_github_enabled)}
+
     @app.get('/api/state')
-    def state():
+    def state(request: Request):
         candidate = store.candidate()
         history = store.history()
         return {'candidate': {'profile': clean_profile(Profile.model_validate(candidate['profile'])).model_dump(), 'preferred_role': candidate['preferred_role'],
@@ -114,6 +147,7 @@ def create_app(settings=None, ai=None):
                 'gemini_configured': bool(settings.gemini_keys()), 'model': settings.gemini_model,
                 'sources': {'greenhouse': settings.greenhouse_boards, 'lever': settings.lever_boards,
                             'ashby': settings.ashby_boards, 'workable': settings.workable_boards},
+                'auth': {'enabled': firebase_enabled, 'user': getattr(request.state, 'user', None)},
                 'scoring_version': SCORING_VERSION}
 
     @app.post('/api/resume')
@@ -279,7 +313,7 @@ def create_app(settings=None, ai=None):
         saved = store.save_saved_job(job)
         return {**saved, 'logo_url': logo_url(saved.get('company', ''), saved.get('board'))}
 
-    @app.delete('/api/saved-jobs/{job_id}')
+    @app.delete('/api/saved-jobs/{job_id:path}')
     def delete_saved_job_endpoint(job_id: str):
         if not store.delete_saved_job(job_id):
             raise HTTPException(404, 'Saved job not found.')

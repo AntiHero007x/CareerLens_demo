@@ -90,6 +90,25 @@ Older saved assessments show coverage recalculated with the current checker, alo
 
 PDF text extractability, contact retention, detected section reading order, and full fact retention are reported **separately** from skill coverage. Page breaks or unusual source layout can trigger a review flag. Always inspect the visual previews for clipping or unusual ordering. This is **not an official employer ATS score**, a hiring prediction, or a shortlisting guarantee.
 
+## Google and GitHub sign-in with Firebase (optional)
+
+The app runs open by default. To require sign-in, connect a Firebase project:
+
+1. Open [console.firebase.google.com](https://console.firebase.google.com) and create a project (or pick one you own).
+2. In **Build > Authentication > Sign-in method**, enable **Google** and save. To also allow GitHub, enable **GitHub**. Create a GitHub OAuth App at [github.com/settings/developers](https://github.com/settings/developers) and use the callback URL that Firebase shows on the GitHub provider page (`https://<project-id>.firebaseapp.com/__/auth/handler`). Paste the GitHub Client ID and Client secret into Firebase.
+3. In **Project settings > Your apps**, add a **Web** app. Copy the four config values.
+4. In **Authentication > Settings > Authorized domains**, make sure `127.0.0.1` (or `localhost`) is listed. Firebase adds `localhost` by default; add `127.0.0.1` if you open the app at that address.
+5. Add the values to `.env` and restart the server:
+
+```dotenv
+FIREBASE_API_KEY=...
+FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
+FIREBASE_PROJECT_ID=your-project
+FIREBASE_APP_ID=1:...:web:...
+```
+
+When these values are set, the app shows a **Continue with Google** screen. To also show **Continue with GitHub**, set `FIREBASE_GITHUB_ENABLED=true` in `.env` after you enable GitHub in Firebase. The browser gets a Firebase ID token, and the local server checks that token on every `/api/` request. `/api/health` and `/api/auth/config` stay public. When the values are blank, the app works as before with no sign-in. The Firebase JavaScript SDK is bundled locally under `app/static/vendor/firebase/`; no CDN is used. Sign-in only controls access to the local workspace. Data stays in the same local SQLite database and `data/` folder.
+
 ## Project layout
 
 ```text

@@ -11,8 +11,9 @@
   <link rel="preload" href="/static/fonts/InstrumentSerif-Italic.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/fonts/JetBrainsMono-Medium.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/fonts/JetBrainsMono-SemiBold.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/styles.css?v=19">
-  <script src="/static/app.js?v=19" defer></script>
+  <link rel="stylesheet" href="/static/styles.css?v=26">
+  <script type="module" src="/static/auth.js?v=26"></script>
+  <script src="/static/app.js?v=26" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -27,9 +28,10 @@
     </nav>
     <div class="sidebar-bottom">
       <div class="local-note"><span class="live-dot"></span> Your private, local workspace</div>
-      <a class="sidebar-welcome" href="#welcome" data-nav="welcome"><span data-icon="circle"></span>Welcome</a>
+      <a class="sidebar-welcome" href="#welcome" data-nav="welcome"><span data-icon="focus"></span>Welcome</a>
       <p>Profile, roles & saved versions.<br>One local workspace.</p>
-      <div class="sidebar-profile"><div class="avatar" id="avatar">Y</div><div><strong id="sidebar-name">Your workspace</strong><small>Personal account · local</small></div></div>
+      <div class="sidebar-profile"><div class="avatar" id="avatar">Y</div><div><strong id="sidebar-name">Your workspace</strong><small id="sidebar-sub">Personal account · local</small></div></div>
+      <button class="sidebar-signout" id="signout-btn" type="button" data-action="signout" hidden>Sign out</button>
     </div>
   </aside>
   <div class="app-shell">

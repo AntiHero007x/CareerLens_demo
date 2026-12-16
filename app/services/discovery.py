@@ -1,5 +1,6 @@
 import asyncio
 import re
+import unicodedata
 import httpx
 from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 
@@ -12,6 +13,91 @@ EXPANSIONS = {'developer': {'developer', 'engineer', 'engineering'},
               'software': {'software', 'backend', 'frontend', 'fullstack', 'full-stack'},
               'ai': {'ai', 'machine', 'learning', 'ml', 'intelligence'},
               'ml': {'ai', 'machine', 'learning', 'ml'}}
+
+
+# Groups of equivalent location names. A query part that matches any variant
+# also matches every other variant in its group (for example UK <-> London).
+LOCATION_GROUPS = [
+    ('remote', ('remote', 'work from home', 'work remotely', 'anywhere', 'distributed', 'wfh')),
+    ('new york', ('new york', 'new york city', 'nyc', 'ny')),
+    ('california', ('california', 'ca')),
+    ('texas', ('texas', 'tx')),
+    ('washington', ('washington', 'wa')),
+    ('massachusetts', ('massachusetts', 'ma')),
+    ('illinois', ('illinois', 'il')),
+    ('colorado', ('colorado', 'co')),
+    ('georgia', ('georgia', 'ga')),
+    ('florida', ('florida', 'fl')),
+    ('virginia', ('virginia', 'va')),
+    ('san francisco', ('san francisco', 'sf', 'bay area', 'oakland', 'san jose', 'palo alto', 'mountain view', 'sunnyvale', 'santa clara', 'cupertino', 'menlo park', 'redwood city', 'san mateo', 'fremont', 'milpitas', 'berkeley')),
+    ('seattle', ('seattle', 'bellevue', 'redmond', 'kirkland', 'tacoma')),
+    ('los angeles', ('los angeles', 'la', 'santa monica', 'irvine', 'culver city')),
+    ('united kingdom', ('united kingdom', 'uk', 'england', 'scotland', 'wales', 'london', 'manchester', 'edinburgh', 'cambridge', 'oxford', 'bristol', 'leeds', 'birmingham', 'glasgow')),
+    ('united states', ('united states', 'usa', 'us', 'u s', 'u s a', 'america')),
+    ('united arab emirates', ('united arab emirates', 'uae', 'dubai', 'abu dhabi')),
+    ('canada', ('canada', 'toronto', 'vancouver', 'montreal', 'ottawa', 'waterloo', 'calgary')),
+    ('germany', ('germany', 'berlin', 'munich', 'frankfurt', 'hamburg', 'cologne', 'stuttgart')),
+    ('ireland', ('ireland', 'dublin', 'cork', 'galway')),
+    ('france', ('france', 'paris', 'lyon')),
+    ('switzerland', ('switzerland', 'zurich', 'geneva', 'basel')),
+    ('australia', ('australia', 'sydney', 'melbourne', 'brisbane', 'perth', 'adelaide')),
+    ('netherlands', ('netherlands', 'amsterdam', 'rotterdam', 'utrecht', 'eindhoven')),
+    ('india', ('india', 'bengaluru', 'bangalore', 'hyderabad', 'pune', 'mumbai', 'delhi', 'new delhi', 'gurgaon', 'gurugram', 'noida', 'chennai', 'kolkata', 'ahmedabad')),
+    ('singapore', ('singapore',)),
+    ('japan', ('japan', 'tokyo', 'osaka')),
+]
+US_STATE_NAMES = {'alabama', 'alaska', 'arizona', 'arkansas', 'california', 'colorado', 'connecticut', 'delaware',
+                  'florida', 'georgia', 'hawaii', 'idaho', 'illinois', 'indiana', 'iowa', 'kansas', 'kentucky',
+                  'louisiana', 'maine', 'maryland', 'massachusetts', 'michigan', 'minnesota', 'mississippi',
+                  'missouri', 'montana', 'nebraska', 'nevada', 'new hampshire', 'new jersey', 'new mexico',
+                  'new york', 'north carolina', 'north dakota', 'ohio', 'oklahoma', 'oregon', 'pennsylvania',
+                  'rhode island', 'south carolina', 'south dakota', 'tennessee', 'texas', 'utah', 'vermont',
+                  'virginia', 'washington', 'west virginia', 'wisconsin', 'wyoming', 'district of columbia',
+                  'san francisco', 'new york city', 'nyc', 'seattle', 'austin', 'boston', 'chicago',
+                  'los angeles', 'santa clara', 'sunnyvale', 'mountain view', 'palo alto', 'san jose'}
+US_STATE_ABBRS = {'al', 'ak', 'az', 'ar', 'ca', 'co', 'ct', 'de', 'fl', 'ga', 'hi', 'id', 'ia', 'ks', 'ky', 'la', 'me',
+                  'md', 'ma', 'mi', 'mn', 'ms', 'mo', 'mt', 'ne', 'nv', 'nh', 'nj', 'nm', 'ny', 'nc', 'nd', 'oh', 'ok',
+                  'or', 'pa', 'ri', 'sc', 'sd', 'tn', 'tx', 'ut', 'vt', 'va', 'wa', 'wv', 'wi', 'wy', 'dc'}
+
+
+def normalize_location(text):
+    value = unicodedata.normalize('NFKD', str(text or '')).encode('ascii', 'ignore').decode().lower()
+    return re.sub(r'[^a-z0-9]+', ' ', value).strip()
+
+
+def has_word(normalized_text, phrase):
+    return bool(re.search(r'(?<![a-z0-9])' + re.escape(phrase) + r'(?![a-z0-9])', normalized_text))
+
+
+def has_us_state(location, normalized_text=None):
+    # Match state codes only after a comma or bracket so words like "in" do not count.
+    for match in re.finditer(r'(?:,\s*|\(\s*)([A-Za-z]{2})(?![A-Za-z])', str(location or '')):
+        if match.group(1).lower() in US_STATE_ABBRS:
+            return True
+    text = normalized_text if normalized_text is not None else normalize_location(location)
+    return any(has_word(text, name) for name in US_STATE_NAMES)
+
+
+def location_matches(location, query):
+    raw = str(location or '')
+    text = normalize_location(raw)
+    parts = [p.strip() for p in re.split(r'[,/|;]|\bor\b', str(query or ''), flags=re.I) if p.strip()]
+    if not parts:
+        return True
+    for part in parts:
+        normalized = normalize_location(part)
+        if not normalized:
+            continue
+        variants = (normalized,)
+        group = next((name for name, names in LOCATION_GROUPS if normalized in names), None)
+        if group:
+            variants = dict(LOCATION_GROUPS)[group]
+        for variant in variants:
+            if has_word(text, variant):
+                return True
+            if variant in ('us', 'usa', 'u s', 'u s a', 'united states', 'america') and has_us_state(raw, text):
+                return True
+    return False
 
 
 def role_terms(role):
@@ -47,7 +133,7 @@ def rank_jobs(jobs, profile, role, location='', entry_only=False):
             continue
         if entry_only and not entry:
             continue
-        if location and location.lower() not in job.location.lower():
+        if location and not location_matches(job.location, location):
             continue
         matches = [s for s in profile.skills if contains_skill(job.description, s)]
         job.matched_skills = matches
