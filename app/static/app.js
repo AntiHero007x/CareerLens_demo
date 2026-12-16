@@ -106,7 +106,19 @@ function loading(title, description, steps=[]) {
 }
 function startLoadingSteps(){stopLoadingSteps();state.loadingStep=0;state.loadingTimer=setInterval(()=>{if(!state.busy)return;if(state.loadingStep<4){state.loadingStep++;render();}},12000);}
 function stopLoadingSteps(){if(state.loadingTimer){clearInterval(state.loadingTimer);state.loadingTimer=null;}state.loadingStep=0;}
-async function copyValue(text){if(!text)return;try{await navigator.clipboard.writeText(text);}catch{const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();}toast('Copied to clipboard.');}
+async function copyValue(text, message='Copied to clipboard.'){
+  if(!text)return;
+  try{await navigator.clipboard.writeText(text);}
+  catch{
+    const prev=document.activeElement;
+    const host=$('#job-panel-layer:not([hidden]) #job-panel')||document.body;
+    const ta=document.createElement('textarea');
+    ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
+    host.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();
+    if(prev&&document.contains(prev))prev.focus({preventScroll:true});
+  }
+  toast(message);
+}
 function openKeyStatus(){
   const h=state.health||{gemini_configured:state.configured,key_count:state.configured?1:0,model:state.model};
   const ok=!!h.gemini_configured;
@@ -446,6 +458,7 @@ function currentJobHashId(){
   try{return decodeURIComponent(raw.slice(5))||null;}catch{return null;}
 }
 function activeJobList(){return state.jobsTab==='saved'?state.savedJobs:state.jobs;}
+function findJobById(id){return activeJobList().find(j=>j.id===id)||state.jobs.find(j=>j.id===id)||state.savedJobs.find(j=>j.id===id)||null;}
 function saveSearchCache(){
   try{sessionStorage.setItem('careerlens:lastSearch',JSON.stringify({jobs:state.jobs,sources:state.sources,fetched:state.fetched,fetchedCount:state.fetchedCount,filters:state.filters}));}catch{}
 }
@@ -784,7 +797,7 @@ document.addEventListener('click',async event=>{
     return;
   }
   if(action==='analyse-job'){event.stopPropagation();if(state.panelJobId)closeJobPanel(false);await analyseJob(button.dataset.id);return;}
-  if(action==='share-job'){event.stopPropagation();return;}
+  if(action==='share-job'){event.stopPropagation();const job=findJobById(button.dataset.id);if(job?.url)await copyValue(job.url,'Link copied');return;}
   if(action==='bookmark-job'){event.stopPropagation();return;}
   if(action==='prepare-updated'){await analyseJob(state.record.job.id,state.record.id);return;}
   if(action==='edit-profile'){if(isBusy()||state.uploading){toast('Wait for the current operation to finish.');return;}state.editing=true;go('resume');render();return;}
