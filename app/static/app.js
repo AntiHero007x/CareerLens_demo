@@ -440,30 +440,88 @@ function jobDescription(text) {
   flush();
   return out.join('');
 }
+function currentJobHashId(){
+  const raw=location.hash.slice(1);
+  if(!raw.startsWith('jobs/'))return null;
+  try{return decodeURIComponent(raw.slice(5))||null;}catch{return null;}
+}
+function activeJobList(){return state.jobsTab==='saved'?state.savedJobs:state.jobs;}
+function saveSearchCache(){
+  try{sessionStorage.setItem('careerlens:lastSearch',JSON.stringify({jobs:state.jobs,sources:state.sources,fetched:state.fetched,fetchedCount:state.fetchedCount,filters:state.filters}));}catch{}
+}
+function loadSearchCache(){
+  try{
+    const raw=sessionStorage.getItem('careerlens:lastSearch');
+    if(!raw)return;
+    const cached=JSON.parse(raw);
+    if(Array.isArray(cached.jobs)){
+      state.jobs=cached.jobs;state.sources=cached.sources||[];state.fetched=cached.fetched||null;state.fetchedCount=Number(cached.fetchedCount)||0;
+      if(cached.filters)state.filters={role:cached.filters.role||state.filters.role,location:cached.filters.location||'',entry_only:!!cached.filters.entry_only};
+    }
+  }catch{}
+}
+function clearSearchCache(){try{sessionStorage.removeItem('careerlens:lastSearch');}catch{}}
+
 function jobDetail(job) {
-  const chips=[job.location,job.job_type].filter(Boolean);
-  const n=(job.matched_skills||[]).length;
-  const reasons=(job.match_reasons||[]).map(r=>`<span class="chip-accent">${esc(r)}</span>`).join('');
-  return `<div class="job-panel-company">${companyMark(job.company)}<div><div class="company-name">${esc(job.company)}</div><div class="job-source">${esc(sectionName(job.source))} · Public career board</div></div></div>
-  <h2 id="job-panel-title">${esc(job.title)}</h2>
-  <div class="job-panel-meta">${chips.map(c=>`<span class="chip">${esc(c)}</span>`).join('')}${n>0?`<span class="chip-accent">${n} ${n===1?'skill':'skills'} match</span>`:''}</div>
-  <div class="job-panel-actions"><button class="button button-primary" type="button" data-action="analyse-job" data-id="${esc(job.id)}" ${isBusy()?'disabled':''}>${icon('focus')}Analyse & enhance</button><a class="button button-secondary" href="${safeURL(job.url)}" target="_blank" rel="noopener noreferrer">Open original posting${icon('external')}</a></div>
-  <div class="job-panel-why"><strong>Why this role?</strong>${reasons?`<div class="job-panel-reasons">${reasons}</div>`:''}<p>Skill mentions help with discovery; required-skill coverage is assessed separately.</p></div>
-  <div class="job-panel-description">${jobDescription(job.description||'This source did not provide a description. Open the employer listing for details.')}</div>`;
+  const loc=cleanLocation(job.location);
+  const type=String(job.job_type||'').trim();
+  const skills=job.matched_skills||[],n=skills.length;
+  const reasons=(job.match_reasons||[]).map(r=>`<span class="job-panel-reason-chip">${esc(r)}</span>`).join('');
+  const skillsSentence=n>0
+    ?`${n} of your saved skills appear in this listing: ${skills.join(', ')}.`
+    :'None of your saved skills appeared directly in this listing.';
+  const skillsPanel=n>0
+    ?`<section class="job-panel-skills" aria-label="Matched skills"><span class="job-panel-skills-label">Matched skills</span><div class="job-panel-skills-list">${skills.map(s=>`<span class="job-chip job-chip-matched">${icon('check')}<span>${esc(s)}</span></span>`).join('')}</div></section>`
+    :'';
+  return `${(loc||type)?`<div class="job-panel-meta">${loc?`<span class="job-chip">${icon('pin')}<span>${esc(loc)}</span></span>`:''}${type?`<span class="job-chip">${icon('briefcase')}<span>${esc(type)}</span></span>`:''}</div>`:''}
+  <section class="job-panel-why" aria-label="Why this role">
+    <h3>Why this role?</h3>
+    ${reasons?`<div class="job-panel-reasons">${reasons}</div>`:''}
+    <p>${esc(skillsSentence)}</p>
+  </section>
+  ${skillsPanel}
+  <div class="job-panel-description">${jobDescription(job.description||'This source did not provide a description. Open the employer listing for details.')}</div>
+  <p class="job-panel-coverage-note">Skill mentions help with discovery; required-skill coverage is assessed separately.</p>`;
 }
 
-function renderJobPanel(index){
-  const job=state.jobs[index];if(!job)return;
+function renderJobPanel(index, list=activeJobList()){
+  const job=list[index];if(!job)return;
   state.panelJobId=job.id;
-  const body=$('#job-panel-body');if(!body)return;
-  body.innerHTML=jobDetail(job);hydrateIcons(body);
-  $('#job-panel-count').textContent=`${index+1} of ${state.jobs.length}`;
+  const src=sourceLabel(job.source);
+  const saved=isJobSaved(job.id);
+  const comp=$('#job-panel-company');
+  if(comp){
+    comp.innerHTML=`${companyMark(job.company, jobLogoURL(job))}<div><div class="company-name">${esc(job.company)}</div><div class="job-source">${src?`Published on ${esc(src)}`:'Public career board'}</div></div>`;
+  }
+  const title=$('#job-panel-title');if(title)title.textContent=job.title||'';
+  const body=$('#job-panel-body');if(body){body.innerHTML=jobDetail(job);hydrateIcons(body);body.scrollTop=0;}
+  const footer=$('#job-panel-footer');
+  if(footer){
+    footer.innerHTML=`<div class="job-panel-footer-left">
+      <button class="job-icon-btn job-bookmark-btn ${saved?'is-saved':''}" type="button" data-action="bookmark-job" data-id="${esc(job.id)}" aria-pressed="${saved?'true':'false'}" aria-label="${saved?'Remove saved':'Save'} ${esc(job.title)} at ${esc(job.company)}">${icon(saved?'bookmarkFilled':'bookmark')}</button>
+      <button class="job-icon-btn" type="button" data-action="share-job" data-id="${esc(job.id)}" aria-label="Share ${esc(job.title)} at ${esc(job.company)}">${icon('share')}</button>
+      <a class="job-panel-outline-btn" href="${safeURL(job.url)}" target="_blank" rel="noopener noreferrer">Open original posting${icon('external')}</a>
+    </div>
+    <button class="button job-panel-analyse-btn" type="button" data-action="analyse-job" data-id="${esc(job.id)}" ${isBusy()?'disabled':''}>Analyse &amp; enhance</button>`;
+    hydrateIcons(footer);
+  }
+  $('#job-panel-count').textContent=`${index+1} of ${list.length}`;
   $('#job-panel-prev').disabled=index<=0;
-  $('#job-panel-next').disabled=index>=state.jobs.length-1;
-  const panel=$('#job-panel');if(panel)panel.scrollTop=0;
+  $('#job-panel-next').disabled=index>=list.length-1;
 }
-function openJobPanel(id, trigger=null){
-  const index=state.jobs.findIndex(j=>j.id===id);if(index<0)return;
+function openJobPanel(id, trigger=null, updateHash=true){
+  let list=activeJobList();
+  let index=list.findIndex(j=>j.id===id);
+  if(index<0){
+    const other=state.jobsTab==='saved'?state.jobs:state.savedJobs;
+    const altIdx=other.findIndex(j=>j.id===id);
+    if(altIdx>=0){
+      state.jobsTab=state.jobsTab==='saved'?'all':'saved';
+      list=other;index=altIdx;
+      render();
+    }
+  }
+  if(index<0)return;
   const layer=$('#job-panel-layer');if(!layer)return;
   if(layer.hidden){
     panelTrigger=trigger||$$('.job-card').find(c=>c.dataset.id===id)||document.activeElement;
@@ -471,16 +529,33 @@ function openJobPanel(id, trigger=null){
     const shell=$('.app-shell');if(shell)shell.inert=true;
     const sb=$('#sidebar');if(sb)sb.inert=true;
   }
-  renderJobPanel(index);
+  renderJobPanel(index,list);
+  if(updateHash){
+    const targetHash=`#jobs/${encodeURIComponent(id)}`;
+    if(location.hash!==targetHash)location.hash=targetHash;
+  }
   $('#job-panel .job-panel-close')?.focus({preventScroll:true});
 }
-function closeJobPanel(restoreFocus=true){
+function closeJobPanel(restoreFocus=true, updateHash=true){
   const layer=$('#job-panel-layer');if(!layer||layer.hidden)return;
   layer.hidden=true;document.documentElement.classList.remove('panel-open');state.panelJobId=null;
   const shell=$('.app-shell');if(shell)shell.inert=false;
   updateSidebarAccess();
+  if(updateHash&&location.hash.startsWith('#jobs/')){
+    history.replaceState(null,'',`${location.pathname}${location.search}#jobs`);
+  }
   const target=panelTrigger&&document.contains(panelTrigger)?panelTrigger:null;panelTrigger=null;
   if(restoreFocus&&target)target.focus({preventScroll:true});
+}
+function navigatePanel(delta){
+  const list=activeJobList();
+  const idx=list.findIndex(j=>j.id===state.panelJobId),next=idx+delta;
+  if(idx<0||next<0||next>=list.length)return false;
+  renderJobPanel(next,list);
+  if(location.hash.startsWith('#jobs/')){
+    history.replaceState(null,'',`${location.pathname}${location.search}#jobs/${encodeURIComponent(list[next].id)}`);
+  }
+  return true;
 }
 function panelFocusables(){
   const panel=$('#job-panel');if(!panel)return [];
@@ -645,6 +720,7 @@ async function discoverJobs(form=null) {
   try {
     const result=await api('/api/jobs/discover',{method:'POST',body:JSON.stringify(state.filters)});
     state.jobs=result.jobs;state.sources=result.sources;state.fetched=result.fetched_at;state.fetchedCount=result.fetched_count;state.panelJobId=null;
+    saveSearchCache();
     if(result.sources.some(s=>!s.ok))toast('Some boards were unavailable. Available source results are shown.');
   }catch(e){state.error=e.message;toast(e.message,true);}finally{stopLoadingSteps();state.busy=null;render();}
 }
@@ -701,9 +777,7 @@ document.addEventListener('click',async event=>{
   if(action==='select-job'){openJobPanel(button.dataset.id,button.closest('.job-card')||button);return;}
   if(action==='close-job-panel'){closeJobPanel(true);return;}
   if(action==='panel-prev'||action==='panel-next'){
-    const idx=state.jobs.findIndex(j=>j.id===state.panelJobId),next=idx+(action==='panel-prev'?-1:1);
-    if(idx<0||next<0||next>=state.jobs.length)return;
-    renderJobPanel(next);
+    if(!navigatePanel(action==='panel-prev'?-1:1))return;
     const btn=action==='panel-prev'?$('#job-panel-prev'):$('#job-panel-next');
     if(btn&&!btn.disabled)btn.focus({preventScroll:true});
     else{const other=action==='panel-prev'?$('#job-panel-next'):$('#job-panel-prev');(other&&!other.disabled?other:$('#job-panel .job-panel-close'))?.focus({preventScroll:true});}
@@ -739,7 +813,7 @@ document.addEventListener('submit',async event=>{
     const data=new FormData();data.append('file',state.selectedFile);data.append('preferred_role',$('#upload-role').value.trim());
     try{
       const result=await api('/api/resume',{method:'POST',body:data});
-      await refresh();state.filters.role=result.preferred_role;state.editing=false;state.jobs=[];state.fetched=null;state.panelJobId=null;state.record=null;
+      await refresh();state.filters.role=result.preferred_role;state.editing=false;state.jobs=[];state.fetched=null;state.panelJobId=null;state.record=null;clearSearchCache();
       state.uploading=false;modal.close();go('resume');toast('Your resume is saved. Review the extracted details and confirm your profile.');
     }catch(e){$('#upload-error').innerHTML=`<div class="field-error" role="alert">${esc(e.message)}</div>`;}
     finally{state.uploading=false;if(modal.open){$$('button,input',form).forEach(el=>el.disabled=false);$('#upload-progress').innerHTML='';}render();}
@@ -754,7 +828,7 @@ document.addEventListener('submit',async event=>{
     profile.facts=[];let index=1;
     for(const section of sections){for(const text of String(data.get(section)).split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean)){profile.facts.push({id:`f${index++}`,section,text});}}
     const btn=$('button[type="submit"]',form);btn.disabled=true;state.busy='save';
-    try{await api('/api/profile',{method:'PUT',body:JSON.stringify({profile,preferred_role:String(data.get('preferred_role')).trim(),expected_version:state.candidate.profile_version})});state.dirty=false;await refresh();state.editing=false;state.jobs=[];state.fetched=null;state.panelJobId=null;toast('Profile saved. Review and confirm it before finding jobs.');}
+    try{await api('/api/profile',{method:'PUT',body:JSON.stringify({profile,preferred_role:String(data.get('preferred_role')).trim(),expected_version:state.candidate.profile_version})});state.dirty=false;await refresh();state.editing=false;state.jobs=[];state.fetched=null;state.panelJobId=null;clearSearchCache();toast('Profile saved. Review and confirm it before finding jobs.');}
     catch(e){$('#profile-error').innerHTML=`<div class="field-error" role="alert">${esc(e.message)}</div>`;btn.disabled=false;state.busy=null;return;}
     finally{state.busy=null;}
     render();return;
@@ -791,6 +865,8 @@ document.addEventListener('keydown',e=>{
   const panelLayer=$('#job-panel-layer');
   if(panelLayer&&!panelLayer.hidden){
     if(e.key==='Escape'){e.preventDefault();closeJobPanel(true);return;}
+    if(e.key==='ArrowLeft'){e.preventDefault();navigatePanel(-1);return;}
+    if(e.key==='ArrowRight'){e.preventDefault();navigatePanel(1);return;}
     if(e.key==='Tab'){
       const items=panelFocusables();if(!items.length){e.preventDefault();return;}
       const first=items[0],last=items[items.length-1],active=document.activeElement;
@@ -820,7 +896,17 @@ modal.addEventListener('close',()=>{previewModule?.closePreview();$('#modal-cont
 window.addEventListener('hashchange',async()=>{
   $('#sidebar').classList.remove('open');$('.mobile-menu').setAttribute('aria-expanded','false');updateSidebarAccess();
   if(currentRoute()==='assessment'){const id=location.hash.split('/')[1];if(id&&state.record?.id!==id){await openRecord(id);return;}}
+  if(currentRoute()==='jobs'){
+    const jobId=currentJobHashId();
+    if(jobId){
+      if(state.panelJobId===jobId&&!$('#job-panel-layer')?.hidden)return;
+      if(!$('.jobs-hero',main))render();
+      openJobPanel(jobId,null,false);
+      return;
+    }
+    if(state.panelJobId){closeJobPanel(true,false);return;}
+  }
   render();window.scrollTo(0,0);
 });
 
-(async()=>{try{await refresh();if(!location.hash&&!state.candidate){history.replaceState(null,'',`${location.pathname}${location.search}#welcome`);}if(currentRoute()==='assessment'){const id=location.hash.split('/')[1];state.record=state.records.get(id)||null;}render();}catch(e){main.innerHTML=empty('info','Your workspace is taking a moment.',e.message);$('#connection').textContent='Server unavailable';}})();
+(async()=>{try{await refresh();if(state.candidate?.confirmed)loadSearchCache();if(!location.hash&&!state.candidate){history.replaceState(null,'',`${location.pathname}${location.search}#welcome`);}if(currentRoute()==='assessment'){const id=location.hash.split('/')[1];state.record=state.records.get(id)||null;}render();if(currentRoute()==='jobs'){const jobId=currentJobHashId();if(jobId)openJobPanel(jobId,null,false);}}catch(e){main.innerHTML=empty('info','Your workspace is taking a moment.',e.message);$('#connection').textContent='Server unavailable';}})();

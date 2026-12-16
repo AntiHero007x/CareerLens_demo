@@ -45,15 +45,20 @@
   <div id="job-panel-layer" class="job-panel-layer" hidden>
     <div class="job-panel-backdrop" data-action="close-job-panel"></div>
     <aside id="job-panel" class="job-panel" role="dialog" aria-modal="true" aria-labelledby="job-panel-title" tabindex="-1">
-      <div class="job-panel-toolbar">
-        <span class="job-panel-count" id="job-panel-count"></span>
-        <div class="job-panel-nav">
-          <button class="button button-secondary button-small" id="job-panel-prev" type="button" data-action="panel-prev" aria-label="Previous job"><span data-icon="back"></span>Previous</button>
-          <button class="button button-secondary button-small" id="job-panel-next" type="button" data-action="panel-next" aria-label="Next job">Next<span data-icon="arrow"></span></button>
+      <div class="job-panel-header">
+        <div class="job-panel-head-top">
+          <div class="job-panel-company" id="job-panel-company"></div>
+          <div class="job-panel-controls">
+            <span class="job-panel-count" id="job-panel-count"></span>
+            <button class="job-icon-btn" id="job-panel-prev" type="button" data-action="panel-prev" aria-label="Previous job"><span data-icon="back"></span></button>
+            <button class="job-icon-btn" id="job-panel-next" type="button" data-action="panel-next" aria-label="Next job"><span data-icon="arrow"></span></button>
+            <button class="job-icon-btn job-panel-close" type="button" data-action="close-job-panel" aria-label="Close job details"><span data-icon="close"></span></button>
+          </div>
         </div>
-        <button class="icon-button job-panel-close" type="button" data-action="close-job-panel" aria-label="Close job details"><span data-icon="close"></span></button>
+        <h2 id="job-panel-title" class="job-panel-title"></h2>
       </div>
       <div class="job-panel-body" id="job-panel-body"></div>
+      <footer class="job-panel-footer" id="job-panel-footer"></footer>
     </aside>
   </div>
 </body>
