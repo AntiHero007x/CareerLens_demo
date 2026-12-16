@@ -39,6 +39,10 @@ Start the app:
 
 Open **http://127.0.0.1:8000**. API documentation is at **http://127.0.0.1:8000/api/docs**. Keep the server bound to loopback; this MVP has no authentication. Use `--reload` during development if desired. Restart after changing `.env`.
 
+### Vercel demo
+
+Vercel detects the FastAPI app from the root `index.py`. For demo deployments, the app uses `/tmp/careerlens` for SQLite and resume files because function storage is temporary; data can reset when the function restarts. Do not use that deployment for persistent personal resume data.
+
 ## Use the workspace
 
 1. Upload an unlocked PDF resume (up to 10 MB and 15 pages) and enter a preferred role.
