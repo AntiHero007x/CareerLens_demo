@@ -12,6 +12,7 @@ const paths = {
   checkCircle:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
   circle:'<circle cx="12" cy="12" r="8"/>',
   location:'<path d="M20 10c0 6-8 11-8 11S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
+  pin:'<path d="M12 21s7-5.8 7-11a7 7 0 1 0-14 0c0 5.2 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/>',
   briefcase:'<rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v3M3 12a22 22 0 0 0 18 0M12 12v3"/>',
   shield:'<path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6Z"/><path d="m8 12 3 3 5-6"/>',
   focus:'<path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/><circle cx="12" cy="12" r="3"/>',
@@ -24,8 +25,20 @@ const paths = {
   info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7"/>',
+  github:'<path d="M9 19c-4 1.5-4-2.5-6-3m12 6v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/>',
   eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
   send:'<path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/>',
+  copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  share:'<path d="M12 3v12m-4-8 4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
+  bookmark:'<path d="M6 4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17l-6-3.5L6 21Z"/>',
+  bookmarkFilled:'<path d="M6 4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17l-6-3.5L6 21Z" fill="currentColor"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/>',
+  tune:'<path d="M4 7h8m4 0h4M10 7a2 2 0 1 0 4 0 2 2 0 0 0-4 0ZM4 17h4m4 0h8M8 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0Z"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  keyboard:'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M7 13h10"/>',
+  hub:'<circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="m7 7.5 3.2 2.8M17 7.5l-3.2 2.8M7 16.5l3.2-2.8M17 16.5l-3.2-2.8"/>',
+  devices:'<rect x="3" y="4" width="14" height="11" rx="2"/><path d="M2 19h14"/><rect x="17" y="9" width="5" height="10" rx="1"/>',
 };
 const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.file}</svg>`;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -41,20 +54,49 @@ const initials = name => name.split(/\s+/).filter(Boolean).slice(0,2).map(s=>s[0
 const percent = score => score?.percentage == null ? 'N/A' : `${Number(score.percentage).toFixed(score.percentage%1 ? 1:0)}%`;
 const tag = (text, type='') => `<span class="skill-tag ${type}">${esc(text)}</span>`;
 const badge = (text, type='') => `<span class="badge ${type?'badge-'+type:''}">${esc(text)}</span>`;
-const state = {candidate:null,history:[],jobs:[],sources:[],fetched:null,fetchedCount:0,selected:null,record:null,
+const companySlug = value => String(value||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const companyTone = company => {let h=0;for(const ch of String(company||'').trim().toLowerCase())h=(h*31+ch.codePointAt(0))>>>0;return (h%6)+1;};
+const jobLogoURL = job => {
+  const url=job?.logo_url||state.logos?.[companySlug(job?.company)]||state.logos?.[companySlug(job?.board)];
+  return url&&String(url).startsWith('/static/logos/')?esc(url):'';
+};
+const companyMark = (company, logoUrl='') => {
+  if(logoUrl) return `<span class="company-mark company-mark-logo" aria-hidden="true"><img src="${logoUrl}" alt="" loading="lazy"></span>`;
+  return `<span class="company-mark tone-${companyTone(company)}" aria-hidden="true">${esc((String(company||'').trim()[0]||'?').toUpperCase())}</span>`;
+};
+const SOURCE_LABELS = {greenhouse:'Greenhouse',lever:'Lever',ashby:'Ashby',workable:'Workable'};
+const sourceLabel = source => SOURCE_LABELS[String(source||'').toLowerCase()]||'';
+const cleanLocation = loc => {const s=String(loc||'').trim();return !s||/^(not specified|location not listed)$/i.test(s)?'':s;};
+const locationType = job => /\bremote\b/i.test(job.location||'')?'Remote':'';
+const isJobSaved = id => state.savedJobs.some(j=>j.id===id);
+let panelTrigger=null;
+const state = {candidate:null,history:[],jobs:[],savedJobs:[],jobsTab:'all',logos:{},sources:[],fetched:null,fetchedCount:0,panelJobId:null,record:null,
   tab:'analysis',editing:false,busy:null,error:'',selectedFile:null,uploading:false,configured:false,model:'',scoringVersion:1,
-  filters:{role:'Software Developer Intern',location:'',entry_only:false},records:new Map(),receipt:null};
+  filters:{role:'Software Developer Intern',location:'',entry_only:false},records:new Map(),receipt:null,
+  health:null,dirty:false,loadingStep:0,loadingTimer:null,historyQuery:'',historyStatus:'all'};
 
 function hydrateIcons(root=document) {$$('[data-icon]',root).forEach(el=>el.innerHTML=icon(el.dataset.icon));}
 hydrateIcons();
 
+async function authHeaders(){
+  const auth=window.CareerLensAuth;
+  const token=auth?.enabled?await auth.getToken():null;
+  return token?{Authorization:`Bearer ${token}`}:{};
+}
 async function api(path, options={}) {
   const controller = new AbortController();
   const timeout = setTimeout(()=>controller.abort(), 240000);
   try {
     const isForm=options.body instanceof FormData;
-    const response = await fetch(path,{...options,headers:{...(isForm?{}:{'Content-Type':'application/json'}),...options.headers},signal:controller.signal});
+    const auth=window.CareerLensAuth;
+    const token=auth?.enabled?await auth.getToken():null;
+    const response = await fetch(path,{...options,headers:{...(isForm?{}:{'Content-Type':'application/json'}),...(token?{Authorization:`Bearer ${token}`}:{}),...options.headers},signal:controller.signal});
     const data=await response.json().catch(()=>({detail:'The server returned an unreadable response.'}));
+    if(response.status===401&&auth?.enabled){
+      await auth.signOut().catch(()=>{});
+      showAuthGate('Your sign-in expired. Sign in again to continue.');
+      throw new Error('Sign in again to continue.');
+    }
     if(!response.ok) {
       let message=data.detail;
       if(Array.isArray(message)) message=message.map(x=>x.msg).join(' ');
@@ -77,14 +119,69 @@ function toast(message, error=false) {
 function notice(message,type='') {return `<div class="inline-notice ${type}" role="${type==='error'?'alert':'note'}">${icon('info')}<span>${esc(message)}</span></div>`;}
 function empty(iconName,title,description,action,label) {return `<div class="empty-state"><div class="empty-icon">${icon(iconName)}</div><h2>${esc(title)}</h2><p>${esc(description)}</p>${action?`<button class="button button-primary" data-action="${action}">${icon(action==='upload'?'upload':'search')}${esc(label)}</button>`:''}</div>`;}
 function titleBlock(kicker,title,description,actions='') {return `<div class="page-heading"><div><div class="eyebrow">${esc(kicker)}</div><h1>${esc(title)}</h1><p>${esc(description)}</p></div>${actions}</div>`;}
+function showAuthGate(message='') {
+  document.body.classList.add('auth-locked');
+  document.documentElement.classList.add('auth-route');
+  $('#sidebar-name').textContent='Not signed in';$('#avatar').textContent='G';
+  const sub=$('#sidebar-sub');if(sub)sub.textContent='Sign-in required';
+  $('#connection').innerHTML='<span class="live-dot"></span>Signed out';$('#connection').classList.remove('needs-key');
+  main.innerHTML=`<div class="auth-gate"><div class="auth-card panel"><a class="auth-back" href="#welcome">${icon('back')}Back to CareerLens</a><span class="auth-mark">${icon('shield')}</span><div class="eyebrow">SECURE ACCESS</div><h1>Sign in to CareerLens.</h1><p>Use your ${window.CareerLensAuth?.github?'Google or GitHub':'Google'} account to open your workspace. Your resume and saved roles stay in the local data folder.</p>${message?notice(message,'warning'):''}<button class="button button-primary auth-google" type="button" data-action="signin" data-provider="google">${icon('mail')}Continue with Google</button>${window.CareerLensAuth?.github?`<button class="button auth-github" type="button" data-action="signin" data-provider="github">${icon('github')}Continue with GitHub</button>`:''}<div id="auth-error"></div><small class="auth-note">${icon('lock')} Firebase Authentication handles sign-in. Your local server checks your sign-in token on every request.</small></div></div>`;
+}
+async function downloadWithAuth(url){
+  const response=await fetch(url,{headers:await authHeaders()});
+  if(!response.ok){let message='Download failed.';try{message=(await response.json()).detail||message;}catch{}throw new Error(message);}
+  const blob=await response.blob();
+  const disposition=response.headers.get('Content-Disposition')||'';
+  const match=disposition.match(/filename="?([^";]+)"?/i);
+  const name=match?match[1]:'careerlens-download';
+  const href=URL.createObjectURL(blob);
+  const link=document.createElement('a');link.href=href;link.download=name;document.body.appendChild(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(href),1000);
+}
+document.addEventListener('click',async event=>{
+  const link=event.target.closest('a[href^="/api/"]');
+  if(!link||!window.CareerLensAuth?.enabled||link.target==='_blank')return;
+  event.preventDefault();
+  try{await downloadWithAuth(link.getAttribute('href'));}catch(e){toast(e.message,true);}
+},true);
 function isBusy(){return !!state.busy;}
-function loading(title, description, steps=[]) {return `<div class="loading-panel" role="status"><span class="spinner spinner-large"></span><h2>${esc(title)}</h2><p>${esc(description)}</p>${steps.length?`<div class="loading-steps">${steps.map((s,i)=>`<span>${icon(['file','focus','shield'][i%3])}${esc(s)}</span>`).join('')}</div>`:''}</div>`;}
+function loading(title, description, steps=[]) {
+  const active=Math.min(state.loadingStep,Math.max(0,steps.length-1));
+  return `<div class="loading-panel" role="status"><span class="spinner spinner-large"></span><h2>${esc(title)}</h2><p>${esc(description)}</p>${steps.length?`<div class="loading-steps">${steps.map((s,i)=>`<span class="${i<active?'done':i===active?'current':''}">${icon(i<active?'check':['file','focus','shield'][i%3])}${esc(s)}</span>`).join('')}</div><p class="loading-progress" aria-live="polite">Step ${active+1} of ${steps.length}${active===steps.length-1?' · almost there':''}</p>`:''}</div>`;
+}
+function startLoadingSteps(){stopLoadingSteps();state.loadingStep=0;state.loadingTimer=setInterval(()=>{if(!state.busy)return;if(state.loadingStep<4){state.loadingStep++;render();}},12000);}
+function stopLoadingSteps(){if(state.loadingTimer){clearInterval(state.loadingTimer);state.loadingTimer=null;}state.loadingStep=0;}
+async function copyValue(text, message='Copied to clipboard.'){
+  if(!text)return;
+  try{await navigator.clipboard.writeText(text);}
+  catch{
+    const prev=document.activeElement;
+    const host=$('#job-panel-layer:not([hidden]) #job-panel')||document.body;
+    const ta=document.createElement('textarea');
+    ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
+    host.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();
+    if(prev&&document.contains(prev))prev.focus({preventScroll:true});
+  }
+  toast(message);
+}
+function openKeyStatus(){
+  const h=state.health||{gemini_configured:state.configured,key_count:state.configured?1:0,model:state.model};
+  const ok=!!h.gemini_configured;
+  modal.className='';
+  $('#modal-content').innerHTML=`<div class="modal-head"><div><div class="eyebrow">SETTINGS</div><h2 id="modal-title">Gemini connection.</h2><p>CareerLens uses your own Gemini API key. Keys stay in the local <code>.env</code> file and are never shown in the browser.</p></div><button class="icon-button" data-action="close-modal" aria-label="Close key status">${icon('close')}</button></div><div class="modal-body"><div class="key-rows"><div><span>Status</span><strong>${ok?badge('Ready','green'):badge('No API key','amber')}</strong></div><div><span>Model</span><strong>${esc(h.model||state.model||'Not set')}</strong></div><div><span>Active keys</span><strong>${Number(h.key_count)||0}</strong></div></div>${ok?notice(h.key_count>1?`${h.key_count} keys are ready. If one key hits its limit, the app tries the next key.`:'The key is ready. Free tier limits apply per Google Cloud project. If you hit a limit, wait a minute or add another key.',''):notice('No key found. Add GEMINI_API_KEY to .env, then restart the server. Get a free key at aistudio.google.com/api-keys.','warning')}<p class="plain-note">To add more keys, put them in GEMINI_API_KEYS separated by commas (for example <code>key1,key2</code>). Restart the server after you change .env.</p><div class="form-actions"><button class="button button-primary" data-action="close-modal">Close</button></div></div>`;
+  if(!modal.open)modal.showModal();
+}
 
 function setSidebar() {
-  const name=state.candidate?.profile.name;
+  const authUser=window.CareerLensAuth?.user;
+  const name=state.candidate?.profile.name||authUser?.name;
   $('#sidebar-name').textContent=name||'Your workspace';$('#avatar').textContent=initials(name||'Your workspace');
-  $('#connection').innerHTML=`<span class="live-dot"></span>${state.configured?'Gemini configured':'Key needed'}`;
-  $('#connection').title=state.configured?`API key configured · ${state.model}. Connectivity is checked when requests run.`:'Set GEMINI_API_KEY in .env';
+  const sub=$('#sidebar-sub');if(sub)sub.textContent=authUser?.email?`${authUser.email} · ${authUser.provider||'Google'}`:'Personal account · local';
+  const signout=$('#signout-btn');if(signout)signout.hidden=!window.CareerLensAuth?.enabled;
+  const keyCount=Number(state.health?.key_count)||0;
+  $('#connection').innerHTML=`<span class="live-dot"></span>${state.configured?`Gemini ready${keyCount>1?` · ${keyCount} keys`:''}`:'No API key'}`;
+  $('#connection').classList.toggle('needs-key',!state.configured);
+  $('#connection').title=state.configured?`Gemini ready · ${state.model}${keyCount?` · ${keyCount} key${keyCount>1?'s':''}`:''}. Click for details.`:'No Gemini API key. Click for setup steps.';
   const count=$('#job-count');count.hidden=!state.jobs.length;count.textContent=state.jobs.length;
 }
 function updateSidebarAccess(){const hidden=window.matchMedia('(max-width:760px)').matches&&!$('#sidebar').classList.contains('open');$('#sidebar').inert=hidden;$('#sidebar').setAttribute('aria-hidden',String(hidden));}
@@ -93,14 +190,795 @@ updateSidebarAccess();
 function currentRoute(){return (location.hash.slice(1)||'overview').split('/')[0];}
 function go(route){if(location.hash===`#${route}`)render();else location.hash=route;}
 
+const WL_SAMPLES = [
+  {id:'s1',company:'Stripe',logo:'/static/logos/stripe.png',tone:1,board:'Greenhouse',title:'Product Designer, Developer Experience',loc:'San Francisco',type:'Full-time',early:false,saved:false,segs:4,tier:'Good overlap',skills:['Design Systems','Figma','Prototyping'],extra:2,reasons:['ROLE KEYWORDS: DESIGNER','4 SKILLS APPEAR IN LISTING'],summary:'Focuses on developer dashboards, API key ergonomics, and reusable design system primitives.'},
+  {id:'s2',company:'Spotify',logo:'',tone:3,board:'Lever',title:'Software Engineer Intern, Creator Tools',loc:'Remote',type:'Intern',early:true,saved:true,segs:5,tier:'Strong overlap',skills:['TypeScript','React','Python'],extra:3,reasons:['EARLY-CAREER TITLE','6 SKILLS APPEAR IN LISTING'],summary:'Build interactive web tooling and metrics surfaces with TypeScript, React, and Python APIs.'},
+  {id:'s3',company:'Ramp',logo:'/static/logos/ramp.png',tone:4,board:'Ashby',title:'Frontend Engineer, Design Platform',loc:'New York',type:'Full-time',early:false,saved:false,segs:3,tier:'Good overlap',skills:['TypeScript','React','CSS Grid'],extra:1,reasons:['ROLE KEYWORDS: ENGINEER','3 SKILLS APPEAR IN LISTING'],summary:'Craft accessible financial workflows, keyboard-first tables, and fast component libraries.'},
+  {id:'s4',company:'Cloudflare',logo:'/static/logos/cloudflare.png',tone:2,board:'Greenhouse',title:'Systems Engineer, Edge Runtime',loc:'Austin · Remote',type:'Full-time',early:false,saved:false,segs:2,tier:'Some overlap',skills:['Python','Docker','Full-time'],extra:0,reasons:['ROLE KEYWORDS: ENGINEER'],summary:'Maintain build pipelines, runtime telemetry, and developer CLI workflows.'},
+  {id:'s5',company:'Klaviyo',logo:'',tone:5,board:'Workable',title:'Junior UX Researcher, Analytics',loc:'Boston',type:'Full-time',early:true,saved:false,segs:2,tier:'Some overlap',skills:['Figma','SQL','Full-time'],extra:0,reasons:['EARLY-CAREER TITLE','2 SKILLS APPEAR IN LISTING'],summary:'Partner with product engineers on usability testing and data-heavy dashboard flows.'},
+  {id:'s6',company:'HSI',logo:'',tone:6,board:'Workable',title:'Software Developer Intern, Core',loc:'Remote',type:'Intern',early:true,saved:true,segs:4,tier:'Good overlap',skills:['Python','SQL','Remote'],extra:1,reasons:['EARLY-CAREER TITLE','4 SKILLS APPEAR IN LISTING'],summary:'Contribute to backend REST services, automated tests, and SQL reporting pipelines.'},
+];
+
+const WL_DIFFS = {
+  experience:{label:'Experience (3)',orig:'Worked on UI components and helped engineering teams ship faster across web products.',rewritten:'Built reusable React and TypeScript UI components documented in your resume, reducing layout regressions across web views.',cite:'Original PDF · Experience #1',cov:'42% → 78%'},
+  projects:{label:'Projects (4)',orig:'Made a Python library catalog web app with a database and search bar.',rewritten:'Built a Python and SQL library catalog supporting 3 structured search filters and CSV exports.',cite:'Original PDF · Project #2',cov:'54% → 82%'},
+  skills:{label:'Skills (23)',orig:'Familiar with frontend, backend, databases, and version control tools.',rewritten:'Python, TypeScript, React, SQL, REST APIs, Git (matched directly to role requirements).',cite:'Original PDF · Skills list',cov:'60% → 85%'},
+  education:{label:'Education',orig:'Computer Science undergraduate student, expected graduation 2027.',rewritten:'B.Tech in Computer Science (2023–2027) · Coursework in databases and software engineering.',cite:'Original PDF · Education',cov:'42% → 78%'},
+};
+
+const wlState = {
+  macTab:'all', macEarly:false, macSaved:new Set(['s2','s6']), macOpenId:null,
+  mbOpen:true, mbRemote:false, mbStrong:true, mbSaved:false, mzTab:'all',
+  zoomFilter:'all', boardFilter:'all', cmdIdx:0, diffTab:'experience', diffChoice:'rewrite', shortlistIdx:0
+};
+
+const wlMarkHTML = (item, sizeClass='wl-mock-logo') => item.logo
+  ? `<span class="${sizeClass} wl-mock-logo-img" aria-hidden="true"><img src="${item.logo}" alt=""></span>`
+  : `<span class="${sizeClass} tone-${item.tone}" aria-hidden="true">${esc(item.company[0])}</span>`;
+
+function wlMockCardHTML(item){
+  const saved=wlState.macSaved.has(item.id);
+  const segs=Array.from({length:5},(_,i)=>`<span class="${i<item.segs?'seg-filled':'seg-empty'}"></span>`).join('');
+  return `<div class="wl-mock-card" role="button" tabindex="0" data-wl-action="mac-card" data-id="${item.id}" aria-label="Preview ${esc(item.title)} at ${esc(item.company)}">
+    <div class="wl-mc-top">
+      <div class="wl-mc-head">
+        ${wlMarkHTML(item)}
+        <div class="wl-mc-actions">
+          <span class="source-chip">${esc(item.board)}</span>
+          <button type="button" class="job-icon-btn" data-wl-action="mac-share" data-id="${item.id}" aria-label="Share ${esc(item.company)}">${icon('share')}</button>
+          <button type="button" class="job-icon-btn job-bookmark-btn ${saved?'is-saved':''}" data-wl-action="mac-bookmark" data-id="${item.id}" aria-pressed="${saved}" aria-label="Toggle save ${esc(item.company)}">${icon(saved?'bookmarkFilled':'bookmark')}</button>
+        </div>
+      </div>
+      <div>
+        <div class="wl-mc-company">${esc(item.company)}</div>
+        <div class="wl-mc-title">${esc(item.title)}</div>
+      </div>
+      <div class="wl-mc-overlap">
+        <div class="wl-mc-segs" aria-hidden="true">${segs}</div>
+        <span class="wl-mc-tier">${esc(item.tier)}</span>
+      </div>
+      <div class="wl-mc-panel">
+        ${item.skills.slice(0,2).map(s=>`<span class="job-chip job-chip-matched">${icon('check')}<span>${esc(s)}</span></span>`).join('')}
+        ${item.extra?`<span class="job-chip job-chip-more">+${item.extra}</span>`:''}
+      </div>
+    </div>
+    <div class="wl-mc-foot">
+      <span class="wl-mc-loc">${esc(item.loc)} · ${esc(item.type)}</span>
+      <span class="wl-mc-analyse">Analyse</span>
+    </div>
+  </div>`;
+}
+
+function wlFilteredMacJobs(){
+  return WL_SAMPLES.filter(j=>{
+    if(wlState.macTab==='saved'&&!wlState.macSaved.has(j.id))return false;
+    if(wlState.macEarly&&!j.early)return false;
+    return true;
+  });
+}
+
+function wlMacPanelHTML(){
+  const item=WL_SAMPLES.find(j=>j.id===wlState.macOpenId);
+  if(!item)return '';
+  return `<div class="wl-mp-head">
+    <div class="wl-mp-comp">${wlMarkHTML(item)}<div><div class="wl-mp-cname">${esc(item.company)}</div><div class="wl-mp-src">Published on ${esc(item.board)}</div></div></div>
+    <button type="button" class="job-icon-btn" data-wl-action="mac-panel-close" aria-label="Close preview">${icon('close')}</button>
+  </div>
+  <div class="wl-mp-body">
+    <div class="wl-mp-title">${esc(item.title)}</div>
+    <div class="wl-row-gap"><span class="job-chip">${esc(item.loc)}</span><span class="job-chip">${esc(item.type)}</span></div>
+    <div class="wl-mp-why">
+      <div class="wl-mp-why-h">Why this role?</div>
+      <div class="wl-row-gap">${item.reasons.map(r=>`<span class="job-panel-reason-chip">${esc(r)}</span>`).join('')}</div>
+      <p>${esc(item.summary)}</p>
+    </div>
+    <div class="wl-mp-note">Skill mentions help with discovery; required-skill coverage is assessed separately inside the workspace.</div>
+  </div>
+  <div class="wl-mp-foot">
+    <span>Preview mode</span>
+    <a href="#auth" class="wl-pill wl-pill-ink wl-pill-sm">Open workspace</a>
+  </div>`;
+}
+
+function renderWelcomeMacZoomCards(){
+  const items=WL_SAMPLES.filter(j=>{
+    if(wlState.mzTab==='saved'&&!wlState.macSaved.has(j.id))return false;
+    if(wlState.mbRemote&&!/remote/i.test(j.loc))return false;
+    if(wlState.mbStrong&&j.segs<3)return false;
+    if(wlState.mbSaved&&!wlState.macSaved.has(j.id))return false;
+    return true;
+  }).slice(0,2);
+  if(!items.length)return `<div class="wl-mz-card"><span class="wl-mono-muted">No sample roles match all active quick filters — toggle a switch or tab.</span></div>`;
+  return items.map((item)=>{
+    const saved=wlState.macSaved.has(item.id);
+    const segs=Array.from({length:5},(_,k)=>`<span class="${k<item.segs?'seg-filled':'seg-empty'}"></span>`).join('');
+    return `<div class="wl-mz-card">
+      <div class="wl-row-between">
+        ${wlMarkHTML(item)}
+        <div class="wl-mc-actions">
+          <span class="source-chip">${esc(item.board)}</span>
+          <button type="button" class="job-icon-btn" data-wl-action="mac-share" data-id="${item.id}" aria-label="Share ${esc(item.company)}">${icon('share')}</button>
+          <button type="button" class="job-icon-btn job-bookmark-btn ${saved?'is-saved':''}" data-wl-action="mac-bookmark" data-id="${item.id}" aria-pressed="${saved}" aria-label="Toggle save ${esc(item.company)}">${icon(saved?'bookmarkFilled':'bookmark')}</button>
+        </div>
+      </div>
+      <div>
+        <div class="wl-mc-company">${esc(item.company)}</div>
+        <div class="wl-zoom-card-title">${esc(item.title)}</div>
+      </div>
+      <div class="wl-mc-overlap"><div class="wl-mc-segs">${segs}</div><span class="wl-mc-tier">${esc(item.tier)} · ${item.segs} skills</span></div>
+      <div class="wl-mc-panel">
+        ${item.skills.map(s=>`<span class="job-chip job-chip-matched">${icon('check')}<span>${esc(s)}</span></span>`).join('')}
+        ${item.extra?`<span class="job-chip job-chip-more">+${item.extra}</span>`:''}
+      </div>
+      <div class="wl-mc-foot">
+        <span class="wl-mc-loc">${esc(item.loc)} · ${esc(item.type)}</span>
+        <span class="wl-mc-analyse">Analyse</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+function renderWelcomeMacZoomCount(){
+  const n=WL_SAMPLES.filter(j=>{
+    if(wlState.mbRemote&&!/remote/i.test(j.loc))return false;
+    if(wlState.mbStrong&&j.segs<3)return false;
+    if(wlState.mbSaved&&!wlState.macSaved.has(j.id))return false;
+    return true;
+  }).length;
+  return `${n} relevant ${n===1?'role':'roles'}`;
+}
+
+function renderWelcomeBoardRows(){
+  const items=WL_SAMPLES.filter(j=>{
+    if(wlState.boardFilter==='remote')return /remote/i.test(j.loc);
+    if(wlState.boardFilter==='early')return j.early;
+    return true;
+  }).slice(0,3);
+  const tones=['blush','sky','mint'];
+  return items.map((item,i)=>`<div class="wl-board-row">
+    <div class="wl-board-row-left">
+      <span class="company-mark wl-board-row-mark tone-${item.tone}">${esc(item.company[0])}</span>
+      <span class="wl-board-row-txt">${esc(item.company)} · ${esc(item.title.split(',')[0])}</span>
+    </div>
+    <span class="wl-tag-pill wl-tone-${tones[i%3]}">${esc(item.board)}</span>
+  </div>`).join('');
+}
+
+function renderWelcomeDiffContent(){
+  const d=WL_DIFFS[wlState.diffTab]||WL_DIFFS.experience;
+  const origChosen=wlState.diffChoice==='original';
+  return `<div class="wl-diff-cols">
+    <div class="wl-diff-box ${origChosen?'is-chosen':''}">
+      <span class="wl-diff-label">Original line</span>
+      <p class="wl-diff-txt"><span class="${origChosen?'':'wl-diff-del'}">${esc(d.orig)}</span></p>
+    </div>
+    <div class="wl-diff-box ${!origChosen?'is-chosen':''}">
+      <div class="wl-row-between">
+        <span class="wl-diff-label wl-diff-label-ink">Fact-locked rewrite</span>
+        <span class="wl-tag-pill wl-tag-mono wl-tone-mint">VERIFIED</span>
+      </div>
+      <p class="wl-diff-txt"><span class="${origChosen?'':'wl-diff-ins'}">${esc(d.rewritten)}</span></p>
+    </div>
+  </div>
+  <div class="wl-diff-bar">
+    <div class="wl-diff-cite"><span class="wl-diff-dot"></span><span>Cites <strong>${esc(d.cite)}</strong></span></div>
+    <div class="wl-row-gap">
+      <button type="button" class="wl-filter-pill ${origChosen?'is-active':''}" data-wl-action="diff-choice" data-choice="original">Keep original</button>
+      <button type="button" class="wl-filter-pill ${!origChosen?'is-active':''}" data-wl-action="diff-choice" data-choice="rewrite">Accept rewrite</button>
+    </div>
+  </div>`;
+}
+
+function renderWelcomeShortlistCenter(){
+  const item=WL_SAMPLES[wlState.shortlistIdx]||WL_SAMPLES[0];
+  return `<div class="wl-why-preview">
+    <div class="wl-col-gap">
+      <div class="wl-row-gap">${item.reasons.map(r=>`<span class="job-panel-reason-chip">${esc(r)}</span>`).join('')}</div>
+      <p class="wl-diff-txt">${esc(item.summary)}</p>
+    </div>
+    <div class="wl-why-foot">
+      <span class="wl-mono-muted">${esc(item.loc)} · ${esc(item.type)}</span>
+      <span class="wl-mono-rasp">${esc(item.board)}</span>
+    </div>
+  </div>`;
+}
+
+function renderWelcome() {
+  const logoSvg=`<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="5" stroke="#FFFFFF" stroke-width="1.8"/><circle cx="8" cy="8" r="1.7" fill="#C2336B"/></svg>`;
+  const macJobs=wlFilteredMacJobs();
+  const cmdItems=[['Analyse Stripe role','⏎'],['Compare missing skills','⌘ G'],['Export tailored PDF','⌘ E']];
+  const faqs=[
+    ['Does CareerLens invent experience to raise my match score?','No. Every suggested rewrite is verified independently against your saved profile. Names, dates, and metrics stay locked, and missing requirements remain visible as gaps.'],
+    ['Where do the live job listings come from?','Listings are fetched directly from public Greenhouse, Lever, Ashby, and Workable career boards with zero third-party aggregator clutter.'],
+    ['Does anything leave my computer?','Your parsed profile, saved roles, and tailored drafts stay in a local SQLite database using your own .env Gemini API keys. Nothing is sent to employers automatically.'],
+    ['What formats can I export?','Generate a single-column A4 text-extractable PDF, or export tailored versions as Word (.docx) and plain text (.txt).'],
+  ];
+  const sketches=[
+    {cls:'wl-sketch-1',ic:'file',target:'wl-simplified',label:'Jump to PDF extraction'},
+    {cls:'wl-sketch-2',ic:'bookmark',target:'wl-tailoring',label:'Jump to saved roles'},
+    {cls:'wl-sketch-3',ic:'briefcase',target:'wl-boards',label:'Jump to live boards'},
+    {cls:'wl-sketch-4',ic:'checkCircle',target:'wl-tailoring',label:'Jump to fact verification'},
+    {cls:'wl-sketch-5',ic:'shield',target:'wl-faq',label:'Jump to privacy FAQ'},
+    {cls:'wl-sketch-6',ic:'tune',target:'wl-simplified',label:'Jump to filters'},
+  ];
+
+  return `<div class="wl-page">
+<header class="wl-nav">
+  <div class="wl-nav-wrap wl-nav-inner">
+    <nav class="wl-links" aria-label="Primary">
+      <a href="#wl-simplified" data-wl-scroll="wl-simplified">Workflow</a>
+      <a href="#wl-tailoring" data-wl-scroll="wl-tailoring">Tailoring</a>
+      <a href="#wl-boards" data-wl-scroll="wl-boards">Boards</a>
+      <a href="#wl-faq" data-wl-scroll="wl-faq">FAQ</a>
+    </nav>
+    <a class="wl-mark-link" href="#auth" aria-label="CareerLens workspace">
+      <span class="wl-mark-box">${logoSvg}</span>
+      <span class="wl-mark-word">CareerLens</span>
+    </a>
+    <div class="wl-nav-right">
+      <a class="wl-nav-muted" href="#wl-boards" data-wl-scroll="wl-boards">Local app</a>
+      <a class="wl-pill wl-pill-ink wl-pill-sm" href="#auth">Open workspace</a>
+      <button class="wl-menu-btn" type="button" data-action="welcome-menu" aria-label="Toggle navigation" aria-expanded="false" aria-controls="wl-drawer">${icon('menu')}</button>
+    </div>
+  </div>
+  <div class="wl-drawer" id="wl-drawer" hidden>
+    <nav aria-label="Mobile menu">
+      <a href="#wl-simplified" data-wl-scroll="wl-simplified">Workflow</a>
+      <a href="#wl-tailoring" data-wl-scroll="wl-tailoring">Tailoring</a>
+      <a href="#wl-boards" data-wl-scroll="wl-boards">Boards</a>
+      <a href="#wl-faq" data-wl-scroll="wl-faq">FAQ</a>
+      <a href="#auth">Open workspace</a>
+    </nav>
+  </div>
+</header>
+
+<section class="wl-hero" id="wl-top">
+  <div class="wl-wrap wl-hero-shell">
+    <div class="wl-sketch-layer">
+      ${sketches.map(s=>`<button type="button" class="wl-sketch ${s.cls}" data-wl-action="sketch-pop" data-wl-scroll="${s.target}" aria-label="${s.label}">${icon(s.ic)}</button>`).join('')}
+    </div>
+
+    <div class="wl-hero-center">
+      <button type="button" class="wl-hero-badge wl-hero-anim" data-wl-action="badge-pop" aria-label="CareerLens emblem">
+        <span class="wl-mark-box wl-mark-box-lg">${logoSvg}</span>
+      </button>
+      <span class="wl-hero-kicker wl-hero-anim wl-d1">CareerLens</span>
+      <h1 class="wl-hero-anim wl-d2">It’s <em class="wl-em">focused.</em></h1>
+      <p class="wl-hero-sub wl-hero-anim wl-d3">All of your job matches and resume edits, now in one local place. Meet the calm, fact-locked workspace for your search.</p>
+      <div class="wl-hero-ctas wl-hero-anim wl-d4">
+        <button type="button" class="wl-pill wl-pill-ink" data-action="upload">Upload your resume</button>
+        <a href="#auth" class="wl-link-cta">Open workspace →</a>
+      </div>
+    </div>
+
+    <div class="wl-stage-card wl-hero-anim wl-d5">
+      <div class="wl-stage-inner">
+        <div class="wl-mac-wrap" id="wl-mac-wrap">
+          <div class="macbook-bezel">
+            <div class="macbook-screen">
+              <div class="macos-menubar">
+                <div class="macos-menu-left">
+                  <strong>CareerLens</strong>
+                  <span>File</span><span>Edit</span><span>View</span><span>Window</span>
+                </div>
+                <div class="macbook-notch" aria-hidden="true"></div>
+                <div class="macos-menu-right">
+                  <span>Local · SQLite</span>
+                </div>
+              </div>
+              <div class="macos-desktop">
+                <div class="macos-win">
+                  <div class="macos-win-bar">
+                    <div class="macos-dots" aria-hidden="true"><span class="dot-close"></span><span class="dot-min"></span><span class="dot-max"></span></div>
+                    <span class="macos-win-title">CareerLens — Find jobs</span>
+                    <span class="macos-win-meta">${macJobs.length} shown</span>
+                  </div>
+                  <div class="scale-stage" data-scale-stage="1120" data-aspect="0.54">
+                    <div class="scale-inner scale-inner-mac">
+                      <div class="wl-app-rail">
+                        <div class="wl-app-rail-top">
+                          <span class="wl-mark-box wl-mark-box-rail">${logoSvg}</span>
+                          <div class="wl-app-nav">
+                            <div class="wl-app-nav-item">${icon('layout')}<span>Overview</span></div>
+                            <div class="wl-app-nav-item active">${icon('search')}<span>Find jobs</span></div>
+                            <div class="wl-app-nav-item">${icon('file')}<span>My resume</span></div>
+                            <div class="wl-app-nav-item">${icon('history')}<span>Applied</span></div>
+                          </div>
+                        </div>
+                        <span class="wl-app-avatar">DM</span>
+                      </div>
+                      <div class="wl-app-main">
+                        <div>
+                          <div class="wl-app-eyebrow">OPPORTUNITIES</div>
+                          <div class="wl-app-h">Find your next <em class="wl-em">role.</em></div>
+                        </div>
+                        <div class="wl-app-search">
+                          <div class="pill-input">${icon('search')}<span>Software Engineer, Product Designer</span></div>
+                          <div class="pill-input wl-app-loc">${icon('location')}<span>San Francisco or Remote</span></div>
+                          <span class="wl-pill wl-pill-ink wl-pill-sm">Find roles</span>
+                          <button type="button" class="pill-switch ${wlState.macEarly?'is-on':''}" data-wl-action="mac-early" aria-pressed="${wlState.macEarly}">
+                            <span class="switch-track"><span class="switch-thumb"></span></span>
+                            <span>Early-career only</span>
+                          </button>
+                        </div>
+                        <div class="wl-app-tabs">
+                          <div class="wl-app-tabs-left">
+                            <button type="button" class="jobs-tab ${wlState.macTab==='all'?'active':''}" data-wl-action="mac-tab" data-tab="all">Browse all</button>
+                            <button type="button" class="jobs-tab ${wlState.macTab==='saved'?'active':''}" data-wl-action="mac-tab" data-tab="saved">Saved <span class="tab-count-chip" id="wl-mac-saved-count">${wlState.macSaved.size}</span></button>
+                          </div>
+                          <span class="wl-app-count" id="wl-mac-count">${macJobs.length} relevant roles · click any card</span>
+                        </div>
+                        <div class="wl-app-grid" id="wl-mac-grid">${macJobs.map(wlMockCardHTML).join('')}</div>
+                      </div>
+                      <aside class="wl-mock-panel-pop ${wlState.macOpenId?'is-open':''}" id="wl-mac-panel">${wlMacPanelHTML()}</aside>
+                    </div>
+                  </div>
+                </div>
+                <div class="macos-dock" aria-hidden="true">
+                  <span class="dock-app wl-tone-sky">${icon('file')}</span>
+                  <span class="dock-app wl-pill-ink">${logoSvg}</span>
+                  <span class="dock-app wl-tone-mint">${icon('checkCircle')}</span>
+                  <span class="dock-sep"></span>
+                  <span class="dock-app wl-bento-sheet">${icon('layers')}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="macbook-base" aria-hidden="true"><div class="macbook-base-lip"></div></div>
+        </div>
+
+        <div class="iphone-shell" aria-hidden="true">
+          <div class="iphone-bezel">
+            <div class="iphone-screen">
+              <div class="wl-phone-status">
+                <span class="wl-phone-time">9:41</span>
+                <span class="iphone-island"></span>
+                <span class="wl-phone-local">LOCAL</span>
+              </div>
+              <div class="scale-stage" data-scale-stage="340" data-aspect="1.62">
+                <div class="scale-inner scale-inner-phone">
+                  <div class="wl-phone-bar">
+                    <div class="wl-phone-brand"><span class="wl-mark-box wl-mark-box-md">${logoSvg}</span><strong>Find jobs</strong></div>
+                    <span class="wl-phone-avatar">DM</span>
+                  </div>
+                  <div><div class="wl-phone-eyebrow">OPPORTUNITIES</div><div class="wl-phone-h">Find your next <em class="wl-em">role.</em></div></div>
+                  ${wlMockCardHTML(WL_SAMPLES[0])}
+                  ${wlMockCardHTML(WL_SAMPLES[1])}
+                </div>
+              </div>
+              <div class="wl-phone-home"><span class="iphone-home-bar"></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="wl-section" id="wl-simplified">
+  <div class="wl-wrap">
+    <div class="wl-sec-head" data-wl-reveal>
+      <h2>Job search, simplified.</h2>
+      <p>Try the interactive filters and live extraction previews below.</p>
+    </div>
+
+    <article class="wl-bento-card wl-bento-full" data-wl-reveal>
+      <div class="wl-bento-copy">
+        <span class="wl-bento-icon">${icon('bolt')}</span>
+        <h3>See your skill overlap at a glance</h3>
+        <p>Scan live Greenhouse, Lever, Ashby, and Workable roles with five tactile segments and matched skill chips.</p>
+      </div>
+      <div class="wl-maczoom-stage">
+        <div class="wl-maczoom-bezel">
+          <div class="wl-maczoom-screen">
+            <div class="wl-maczoom-bar">
+              <button type="button" class="wl-mb-trigger ${wlState.mbOpen?'is-open':''}" data-wl-action="mb-toggle" aria-expanded="${wlState.mbOpen}" aria-label="Toggle CareerLens menu bar popover">${icon('focus')}<span>CareerLens · ${WL_SAMPLES.length} roles</span></button>
+              <span aria-hidden="true">${icon('search')}</span>
+              <span class="wl-mb-clock">Wed Dec 16 &nbsp;9:41 AM</span>
+            </div>
+            <div class="wl-maczoom-desktop">
+              <div class="wl-maczoom-app">
+                <div class="wl-mz-rail">
+                  <div>
+                    <div class="wl-mz-brand">${icon('focus')}<span>CareerLens</span></div>
+                    <div class="wl-mz-nav">
+                      <div class="wl-mz-item is-active">${icon('search')}<span>Find jobs</span></div>
+                      <div class="wl-mz-item">${icon('bookmark')}<span>Saved roles</span></div>
+                      <div class="wl-mz-item">${icon('file')}<span>My resume</span></div>
+                    </div>
+                  </div>
+                  <div class="wl-mz-nav">
+                    <div class="wl-mz-item">${icon('shield')}<span>Local SQLite</span></div>
+                  </div>
+                </div>
+                <div class="wl-mz-main">
+                  <div>
+                    <div class="wl-app-eyebrow">OPPORTUNITIES</div>
+                    <div class="wl-app-h">Find your next <em class="wl-em">role.</em></div>
+                  </div>
+                  <div class="wl-app-tabs">
+                    <div class="wl-app-tabs-left">
+                      <button type="button" class="jobs-tab ${wlState.mzTab==='all'?'active':''}" data-wl-action="mz-tab" data-tab="all">Browse all</button>
+                      <button type="button" class="jobs-tab ${wlState.mzTab==='saved'?'active':''}" data-wl-action="mz-tab" data-tab="saved">Saved <span class="tab-count-chip" id="wl-mz-saved-count">${wlState.macSaved.size}</span></button>
+                    </div>
+                    <span class="wl-app-count" id="wl-mz-count">${renderWelcomeMacZoomCount()}</span>
+                  </div>
+                  <div class="wl-mz-cards" id="wl-mz-cards">${renderWelcomeMacZoomCards()}</div>
+                </div>
+              </div>
+
+              <div class="wl-mb-popover ${wlState.mbOpen?'is-open':''}" id="wl-mb-popover">
+                <div class="wl-mb-sec">
+                  <span class="wl-mb-cap">Local workspace</span>
+                  <a href="#jobs" class="wl-mb-link-row">
+                    <span>CareerLens Job Search<small>Browse live company boards</small></span>
+                    ${icon('arrow')}
+                  </a>
+                </div>
+                <div class="wl-mb-sec">
+                  <span class="wl-mb-cap">Quick Filters</span>
+                  <button type="button" class="wl-mb-toggle-row ${wlState.mbRemote?'is-on':''}" data-wl-action="mb-filter" data-key="mbRemote" aria-pressed="${wlState.mbRemote}">
+                    <span class="wl-mb-toggle-left">${icon('pin')}<span>Remote Only</span></span>
+                    <span class="wl-mb-switch"><span class="wl-mb-knob"></span></span>
+                  </button>
+                  <button type="button" class="wl-mb-toggle-row ${wlState.mbStrong?'is-on':''}" data-wl-action="mb-filter" data-key="mbStrong" aria-pressed="${wlState.mbStrong}">
+                    <span class="wl-mb-toggle-left">${icon('bolt')}<span>Strong Overlap</span></span>
+                    <span class="wl-mb-switch"><span class="wl-mb-knob"></span></span>
+                  </button>
+                  <button type="button" class="wl-mb-toggle-row ${wlState.mbSaved?'is-on':''}" data-wl-action="mb-filter" data-key="mbSaved" aria-pressed="${wlState.mbSaved}">
+                    <span class="wl-mb-toggle-left">${icon('bookmark')}<span>Saved Jobs</span></span>
+                    <span class="wl-mb-switch"><span class="wl-mb-knob"></span></span>
+                  </button>
+                </div>
+                <div class="wl-mb-sec">
+                  <span class="wl-mb-cap">Recent Activity</span>
+                  <div class="wl-mb-link-row"><span>Prepared Stripe PDF</span><span class="wl-mono-muted">2h ago</span></div>
+                </div>
+                <a href="#auth" class="wl-mb-foot"><span>Open CareerLens</span>${icon('external')}</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <div class="wl-bento-grid-2">
+      <article class="wl-bento-card wl-d1" data-wl-reveal>
+        <div class="wl-bento-copy">
+          <span class="wl-bento-icon">${icon('file')}</span>
+          <h3>Instant PDF extraction</h3>
+          <p>Drop your resume once to index every role, date, metric, and skill locally.</p>
+        </div>
+        <div class="wl-bento-sheet wl-pdf-box" id="wl-pdf-box">
+          <div class="wl-scan-beam" aria-hidden="true"></div>
+          <div class="wl-row-between wl-divider-row">
+            <span class="wl-mono-muted">resume_profile.pdf</span>
+            <button type="button" class="wl-filter-pill is-active" data-wl-action="scan-pdf">Re-scan PDF</button>
+          </div>
+          <div class="wl-col-gap">
+            <div class="wl-mini-row"><span>Software Engineering Intern</span><span class="wl-mono-muted">2025</span></div>
+            <div class="wl-mini-row"><span>3 search filters · CSV export</span><span class="wl-tag-pill wl-tag-mono wl-tone-mint">METRIC</span></div>
+          </div>
+          <div class="wl-row-gap">
+            ${['Python','TypeScript','React','SQL'].map(s=>`<span class="job-chip job-chip-matched wl-scan-chip">${icon('check')}<span>${s}</span></span>`).join('')}
+          </div>
+        </div>
+      </article>
+
+      <article class="wl-bento-card wl-d2" data-wl-reveal>
+        <div class="wl-bento-copy">
+          <span class="wl-bento-icon">${icon('layers')}</span>
+          <h3>Filter across career boards</h3>
+          <p>Search live openings directly from company ATS feeds with zero repost clutter.</p>
+        </div>
+        <div class="wl-bento-sheet wl-sheet-pad">
+          <div class="wl-row-between">
+            <div class="wl-zoom-pills">
+              <button type="button" class="wl-filter-pill ${wlState.boardFilter==='all'?'is-active':''}" data-wl-action="board-filter" data-filter="all">All</button>
+              <button type="button" class="wl-filter-pill ${wlState.boardFilter==='remote'?'is-active':''}" data-wl-action="board-filter" data-filter="remote">Remote</button>
+              <button type="button" class="wl-filter-pill ${wlState.boardFilter==='early'?'is-active':''}" data-wl-action="board-filter" data-filter="early">Early-career</button>
+            </div>
+            <span class="wl-mono-rasp">LIVE FEEDS</span>
+          </div>
+          <div class="wl-col-gap" id="wl-board-rows">${renderWelcomeBoardRows()}</div>
+        </div>
+      </article>
+
+      <article class="wl-bento-card wl-bento-pad wl-d1" data-wl-reveal>
+        <div class="wl-bento-copy">
+          <span class="wl-bento-icon">${icon('keyboard')}</span>
+          <h3>Keyboard-first workflow</h3>
+          <p>Navigate job lists with Left/Right arrows, Escape to close, and Tab-trapped slide-over dialogs.</p>
+        </div>
+        <div>
+          <div class="wl-cmd-card" id="wl-cmd-card">
+            ${cmdItems.map(([label,key],i)=>`<button type="button" class="wl-cmd-row ${wlState.cmdIdx===i?'is-active':''}" data-wl-action="cmd-select" data-idx="${i}"><span>${esc(label)}</span><span class="${wlState.cmdIdx===i?'wl-mono-rasp':'wl-mono-muted'}">${key}</span></button>`).join('')}
+          </div>
+          <div class="wl-keycaps">
+            <button type="button" class="wl-keycap" data-wl-action="cmd-cycle" aria-label="Cycle preview command">← / →</button>
+            <button type="button" class="wl-keycap" data-wl-action="cmd-cycle" aria-label="Trigger command action">⏎</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="wl-bento-card wl-d2" data-wl-reveal>
+        <div class="wl-bento-copy">
+          <span class="wl-bento-icon">${icon('lock')}</span>
+          <h3>Built for local privacy</h3>
+          <p>Runs on local SQLite with your own .env keys across every supported career board.</p>
+        </div>
+        <div class="wl-bento-sheet wl-sheet-pad">
+          <div class="wl-row-between wl-divider-row">
+            <span class="wl-mono-muted">data/careerlens.sqlite3</span>
+            <span class="wl-tag-pill wl-tag-mono wl-tone-mint">0 CLOUD UPLOADS</span>
+          </div>
+          <div class="wl-privacy-pills">
+            ${[['Greenhouse','blush'],['Lever','sky'],['Ashby','mint'],['Workable','butter'],['SQLite','lavender'],['.env keys','peach']].map(([label,t])=>`<span class="wl-pill wl-pill-sm wl-tone-${t}">${label}</span>`).join('')}
+          </div>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="wl-section" id="wl-tailoring">
+  <div class="wl-wrap">
+    <div class="wl-sec-head" data-wl-reveal>
+      <h2>Tailored strictly from<br>your real facts.</h2>
+    </div>
+
+    <article class="wl-bento-card wl-bento-full" data-wl-reveal>
+      <div class="wl-bento-copy">
+        <span class="wl-bento-icon">${icon('edit')}</span>
+        <h3>Side-by-side diff verification</h3>
+        <p>Inspect every proposed bullet rewrite next to your original resume line before exporting.</p>
+      </div>
+      <div class="wl-bento-sheet">
+        <div class="wl-sheet-head">
+          <div class="wl-row-gap">
+            <strong>Role workspace</strong>
+            <span class="wl-tag-pill wl-tone-sky">Verified diff</span>
+          </div>
+          <div class="wl-row-gap">
+            <span id="wl-diff-cov" class="wl-tag-pill wl-tag-mono wl-tone-mint">${(WL_DIFFS[wlState.diffTab]||WL_DIFFS.experience).cov} COVERAGE</span>
+            <span class="wl-mono-muted">0 INVENTED CLAIMS</span>
+          </div>
+        </div>
+        <div class="wl-diff-grid">
+          <div class="wl-diff-nav">
+            ${Object.entries(WL_DIFFS).map(([k,v])=>`<button type="button" class="wl-diff-tab ${wlState.diffTab===k?'is-active':''}" data-wl-action="diff-tab" data-tab="${k}">${esc(v.label)}</button>`).join('')}
+          </div>
+          <div class="wl-diff-pane" id="wl-diff-pane">${renderWelcomeDiffContent()}</div>
+        </div>
+      </div>
+    </article>
+
+    <div class="wl-bento-grid-2">
+      <article class="wl-bento-card wl-d1" data-wl-reveal>
+        <div class="wl-bento-copy">
+          <span class="wl-bento-icon">${icon('shield')}</span>
+          <h3>Lock names, dates, and metrics</h3>
+          <p>Employers, job titles, and quantified outcomes stay guarded during every rewrite pass.</p>
+        </div>
+        <div class="wl-bento-sheet wl-sheet-pad">
+          <div class="wl-row-between wl-divider-row"><span class="wl-mono-muted">ANCHORED FACTS</span><span class="wl-mono-rasp">3 locked</span></div>
+          ${[['Stripe · 2023–2025','sky'],['3 search filters · CSV exports','mint'],['B.Tech Computer Science · 2027','lavender']].map(([txt,t])=>`<div class="wl-fact-pill wl-tone-${t}"><span>${esc(txt)}</span><span class="wl-locked-chip">LOCKED</span></div>`).join('')}
+        </div>
+      </article>
+
+      <article class="wl-bento-card wl-d2" data-wl-reveal>
+        <div class="wl-bento-copy">
+          <span class="wl-bento-icon">${icon('eye')}</span>
+          <h3>Surface missing skills plainly</h3>
+          <p>Missing requirements appear in neutral chips so you can judge every role honestly.</p>
+        </div>
+        <div class="wl-bento-sheet wl-sheet-pad">
+          <div class="wl-row-between wl-divider-row"><strong>Spotify · Creator Tools</strong><span class="wl-mono-rasp">5 / 7 matched</span></div>
+          <div class="wl-mc-segs">${Array.from({length:5},(_,i)=>`<span class="${i<4?'seg-filled':'seg-empty'}"></span>`).join('')}</div>
+          <div class="wl-row-gap">
+            ${['TypeScript','React','Python'].map(s=>`<span class="job-chip job-chip-matched">${icon('check')}<span>${s}</span></span>`).join('')}
+            <span class="job-chip">Go (gap)</span><span class="job-chip">Kubernetes (gap)</span>
+          </div>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="wl-section">
+  <div class="wl-wrap">
+    <div class="wl-sec-head" data-wl-reveal>
+      <h2>Discovery and tailoring,<br>playing nice.</h2>
+    </div>
+
+    <article class="wl-bento-card wl-bento-full" data-wl-reveal>
+      <div class="wl-bento-copy">
+        <span class="wl-bento-icon">${icon('bookmark')}</span>
+        <h3>All your saved roles in one place</h3>
+        <p>Click a saved role on the left to inspect its match reasons and quick workspace actions.</p>
+      </div>
+      <div class="wl-bento-sheet">
+        <div class="wl-sheet-head">
+          <div class="wl-row-gap"><strong>Saved roles</strong><span class="wl-tag-pill wl-tag-mono wl-tone-blush">3 shortlisted</span></div>
+          <span class="wl-mono-muted">Interactive shortlist</span>
+        </div>
+        <div class="wl-shortlist-grid">
+          <div class="wl-col-gap">
+            ${[0,1,2].map(idx=>{
+              const it=WL_SAMPLES[idx],t=['blush','sky','mint'][idx];
+              return `<button type="button" class="wl-shortlist-item wl-tone-${t} ${wlState.shortlistIdx===idx?'is-active':''}" data-wl-action="shortlist-pick" data-idx="${idx}">
+                <strong>${esc(it.company)} · ${esc(it.title.split(',')[0])}</strong>
+                <span class="wl-mono-muted">${esc(it.tier)}</span>
+              </button>`;
+            }).join('')}
+          </div>
+          <div id="wl-shortlist-center">${renderWelcomeShortlistCenter()}</div>
+          <div class="wl-quick-actions">
+            <span class="wl-qa-head">Quick actions</span>
+            <div class="wl-col-gap">
+              <a href="#auth" class="wl-pill wl-pill-sm wl-qa-btn-primary">Analyse &amp; enhance</a>
+              <a href="#jobs" class="wl-pill wl-pill-sm wl-qa-btn-glass">Browse saved tab</a>
+              <a href="#history" class="wl-pill wl-pill-sm wl-qa-btn-quiet">Application history</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </article>
+
+    <div class="wl-bento-grid-3">
+      <article class="wl-bento-card wl-bento-pad wl-d1" data-wl-reveal>
+        <span class="wl-feature-badge wl-tone-sky">${icon('hub')}</span>
+        <div class="wl-bento-copy"><h3>Connect multiple boards</h3><p>Index Greenhouse, Lever, Ashby, and Workable feeds together in one clean grid.</p></div>
+      </article>
+      <article class="wl-bento-card wl-bento-pad wl-d2" data-wl-reveal>
+        <span class="wl-feature-badge wl-tone-mint">${icon('checkCircle')}</span>
+        <div class="wl-bento-copy"><h3>Zero invented claims</h3><p>Every rewrite cites an existing project or metric from your uploaded PDF.</p></div>
+      </article>
+      <article class="wl-bento-card wl-bento-pad wl-d3" data-wl-reveal>
+        <span class="wl-feature-badge wl-tone-lavender">${icon('devices')}</span>
+        <div class="wl-bento-copy"><h3>Local simulation only</h3><p>Nothing is ever sent to employers automatically. You apply on your own terms.</p></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="wl-section" id="wl-boards">
+  <div class="wl-wrap">
+    <div class="wl-sec-head" data-wl-reveal>
+      <h2>Designed to work with<br>live career boards.</h2>
+    </div>
+    <div class="wl-bento-grid-3">
+      ${[
+        ['G','mint','Greenhouse','Direct API','Pull live engineering, design, and product openings directly from company boards.','Stripe · DX','4 match','Cloudflare · Edge','2 match'],
+        ['L','sky','Lever','0 reposts','Browse clean, structured listings without third-party aggregator spam.','Spotify · Creator','6 match','Remote · Intern','Direct'],
+        ['A','lavender','Ashby','Live sync','Discover fast-growing startup roles with fresh team and location metadata.','Ramp · Platform','3 match','New York · Full-time','Direct'],
+        ['W','peach','Workable','Global','Track international and hybrid openings across departments in one feed.','HSI · Core Intern','4 match','Remote · Intern','Hybrid'],
+        ['DB','butter','Local SQLite','LOCAL','Store parsed profiles, saved roles, and assessments privately on your own disk.','careerlens.sqlite3','Local','Saved snapshots','LOCKED'],
+        ['PDF','blush','Tailored export','A4 · DOCX','Export clean, text-extractable PDF, Word, and plain text resumes when ready.','DejaVu Sans · A4','Verified','0 invented claims','Ready'],
+      ].map(([badgeTxt,t,name,tagTxt,desc,r1,v1,r2,v2],idx)=>`<article class="wl-board-card wl-d${(idx%3)+1}" data-wl-reveal>
+        <div class="wl-col-gap">
+          <div class="wl-row-between">
+            <span class="wl-board-badge wl-tone-${t}">${badgeTxt}</span>
+            <span class="wl-board-pill">${tagTxt}</span>
+          </div>
+          <h3>${name}</h3>
+          <p class="wl-diff-txt">${desc}</p>
+        </div>
+        <div class="wl-bento-sheet">
+          <div class="wl-row-between"><strong>${r1}</strong><span class="wl-mono-rasp">${v1}</span></div>
+          <div class="wl-row-between"><span>${r2}</span><span class="wl-mono-muted">${v2}</span></div>
+        </div>
+      </article>`).join('')}
+    </div>
+  </div>
+</section>
+
+<section class="wl-section" id="wl-faq">
+  <div class="wl-wrap">
+    <div class="wl-sec-head wl-faq-head-left" data-wl-reveal><h2>Questions &amp; answers</h2></div>
+    <div class="wl-faq-list">
+      ${faqs.map(([q,a],i)=>`<div class="wl-faq-item ${i===0?'is-open':''}">
+        <button type="button" class="wl-faq-btn" data-wl-action="faq-toggle" aria-expanded="${i===0}">
+          <span>${esc(q)}</span>
+          <span class="wl-faq-icon" aria-hidden="true">${icon('plus')}</span>
+        </button>
+        <div class="wl-faq-body"><div class="wl-faq-body-inner"><p>${esc(a)}</p></div></div>
+      </div>`).join('')}
+    </div>
+  </div>
+</section>
+
+<section class="wl-closing-band">
+  <div class="wl-wrap" data-wl-reveal>
+    <h2>Ready to <em class="wl-em">focus</em> your search?</h2>
+    <p>Upload your resume and match directly against live public career boards.</p>
+    <div class="wl-hero-ctas">
+      <button type="button" class="wl-pill wl-pill-ink" data-action="upload">Upload your resume</button>
+      <a href="#auth" class="wl-link-cta">Open workspace →</a>
+    </div>
+  </div>
+</section>
+
+<footer class="wl-footer">
+  <div class="wl-wrap wl-footer-grid">
+    <div class="wl-footer-brand wl-col-gap">
+      <div class="wl-row-gap"><span class="wl-mark-box">${logoSvg}</span><strong>CareerLens</strong></div>
+      <p class="wl-mono-muted">“Clarity comes from keeping only what is true.”</p>
+    </div>
+    <div class="wl-footer-col"><strong>Product</strong><a href="#jobs">Find jobs</a><a href="#resume">My resume</a><a href="#auth">Overview</a></div>
+    <div class="wl-footer-col"><strong>Boards</strong><a href="#wl-boards" data-wl-scroll="wl-boards">Greenhouse</a><a href="#wl-boards" data-wl-scroll="wl-boards">Lever</a><a href="#wl-boards" data-wl-scroll="wl-boards">Ashby</a></div>
+    <div class="wl-footer-col"><strong>Trust</strong><a href="#wl-tailoring" data-wl-scroll="wl-tailoring">Fact locks</a><a href="#wl-boards" data-wl-scroll="wl-boards">Local SQLite</a><a href="#wl-faq" data-wl-scroll="wl-faq">FAQ</a></div>
+    <div class="wl-footer-col"><strong>Workspace</strong><a href="#auth">Overview</a><a href="#resume">My resume</a><a href="#history">Applied</a></div>
+  </div>
+</footer>
+</div>`;
+}
+
+let wlObserver=null,wlScrollHandler=null;
+function layoutWelcomeStages(){
+  $$('[data-scale-stage]').forEach(stage=>{
+    const base=parseFloat(stage.dataset.scaleStage)||1120;
+    const aspect=parseFloat(stage.dataset.aspect)||0.54;
+    const inner=stage.querySelector('.scale-inner');
+    const w=stage.clientWidth;
+    if(!inner||!w)return;
+    const scale=w/base;
+    inner.style.transform=`scale(${scale})`;
+    stage.style.height=`${Math.round(w*aspect)}px`;
+  });
+}
+function teardownWelcomeMotion(){
+  if(wlObserver){wlObserver.disconnect();wlObserver=null;}
+  if(wlScrollHandler){window.removeEventListener('scroll',wlScrollHandler);window.removeEventListener('resize',layoutWelcomeStages);wlScrollHandler=null;}
+}
+function initWelcomeMotion(){
+  teardownWelcomeMotion();
+  layoutWelcomeStages();
+  window.addEventListener('resize',layoutWelcomeStages);
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reveals=$$('[data-wl-reveal]',main);
+  if(reduced||!('IntersectionObserver' in window)){
+    reveals.forEach(el=>el.classList.add('is-visible'));
+  }else{
+    wlObserver=new IntersectionObserver(entries=>{
+      entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add('is-visible');wlObserver?.unobserve(entry.target);}});
+    },{threshold:0.12,rootMargin:'0px 0px -40px 0px'});
+    reveals.forEach(el=>wlObserver.observe(el));
+  }
+  if(!reduced){
+    let raf=0;
+    wlScrollHandler=()=>{
+      if(raf)return;
+      raf=requestAnimationFrame(()=>{
+        raf=0;
+        const mac=$('#wl-mac-wrap');
+        if(!mac)return;
+        const y=Math.min(1,Math.max(0,window.scrollY/420));
+        mac.style.setProperty('--wl-tilt',`${(2.6*(1-y)).toFixed(2)}deg`);
+        mac.style.setProperty('--wl-scale',`${(0.985+0.015*y).toFixed(4)}`);
+      });
+    };
+    window.addEventListener('scroll',wlScrollHandler,{passive:true});
+    wlScrollHandler();
+  }
+}
+
 function render() {
-  const route=currentRoute();
+  const route=currentRoute(),welcome=route==='welcome',authRoute=route==='auth';
+  document.documentElement.classList.toggle('welcome-route',welcome);
+  document.documentElement.classList.toggle('auth-route',authRoute);
   $$('[data-nav]').forEach(el=>{const active=el.dataset.nav===(route==='assessment'?'jobs':route);el.classList.toggle('active',active);if(active)el.setAttribute('aria-current','page');else el.removeAttribute('aria-current');});
-  $('#page-title').textContent=({overview:'Overview',jobs:'Find jobs',resume:'My resume',history:'Application history',assessment:'Role workspace'})[route]||'Overview';
+  $('#page-title').textContent=({overview:'Overview',jobs:'Find jobs',resume:'My resume',history:'Application history',assessment:'Role workspace',welcome:'Welcome'})[route]||'Overview';
   setSidebar();
-  main.innerHTML=({overview:renderOverview,jobs:renderJobs,resume:renderResume,history:renderHistory,assessment:renderAssessment})[route]?.()||renderOverview();
+  if(route!=='jobs'&&state.panelJobId)closeJobPanel(false);
+  if(welcome||authRoute)document.body.classList.remove('auth-locked');
+  main.innerHTML=authRoute?renderAuthGate():welcome?renderWelcome():(({overview:renderOverview,jobs:renderJobs,resume:renderResume,history:renderHistory,assessment:renderAssessment})[route]?.()||renderOverview());
   $$('[data-progress]',main).forEach(el=>el.style.width=`${Math.max(0,Math.min(100,Number(el.dataset.progress)||0))}%`);
   hydrateIcons(main);
+  if(welcome)initWelcomeMotion();else teardownWelcomeMotion();
+}
+
+function renderAuthGate() {
+  return `<div class="auth-gate"><div class="auth-card panel"><a class="auth-back" href="#welcome">${icon('back')}Back to CareerLens</a><span class="auth-mark">${icon('shield')}</span><div class="eyebrow">SECURE ACCESS</div><h1>Sign in to CareerLens.</h1><p>Use your ${window.CareerLensAuth?.github?'Google or GitHub':'Google'} account to open your workspace. Your resume and saved roles stay in the local data folder.</p><button class="button button-primary auth-google" type="button" data-action="signin" data-provider="google">${icon('mail')}Continue with Google</button>${window.CareerLensAuth?.github?`<button class="button auth-github" type="button" data-action="signin" data-provider="github">${icon('github')}Continue with GitHub</button>`:''}<div id="auth-error"></div><small class="auth-note">${icon('lock')} Firebase Authentication handles sign-in. Your local server checks your sign-in token on every request.</small></div></div>`;
 }
 
 function renderOverview() {
@@ -117,31 +995,257 @@ function renderOverview() {
   <section class="insight-panel"><h3>What goes into a match?</h3><p>Published job requirements are compared with evidence in your resume. Coverage measures explicit required skills; it is not an employer ATS score.</p><div class="insight-row">${icon('shield')}<div><h4>Your facts stay the source.</h4><p>Review every change before using a generated resume.</p></div></div></section></aside></div>`;
 }
 
+function jobsHero(){
+  return `<header class="jobs-hero"><span class="jobs-eyebrow">OPPORTUNITIES</span><h1 class="jobs-title">Find your next <em class="display-serif">role.</em></h1></header>`;
+}
+function jobsSearchSection(){
+  const name=state.candidate?.profile?.name||'your saved profile';
+  const skillCount=state.candidate?.profile?.skills?.length||0;
+  return `<section class="jobs-search-wrap" aria-label="Job search filters">
+    <form id="search-form" class="jobs-search-row">
+      <div class="pill-input">${icon('search')}<label class="sr-only" for="role-search">Preferred role</label><input id="role-search" name="role" required minlength="2" maxlength="150" value="${esc(state.filters.role)}" placeholder="e.g. Software Developer Intern"></div>
+      <div class="pill-input pill-input-location">${icon('location')}<label class="sr-only" for="location-search">Location filter</label><input id="location-search" name="location" maxlength="150" value="${esc(state.filters.location)}" placeholder="Location or remote">${String(state.filters.location||'').trim()?`<button type="button" class="pill-clear-btn" data-action="clear-location" aria-label="Clear location filter">${icon('close')}</button>`:''}</div>
+      <button class="button jobs-find-btn" type="submit" ${isBusy()?'disabled':''}>${state.busy==='discover'?'<span class="spinner"></span>':''}Find roles</button>
+      <label class="pill-switch" for="entry-only"><input id="entry-only" type="checkbox" name="entry_only" ${state.filters.entry_only?'checked':''}><span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span><span>Early-career only</span></label>
+    </form>
+    <p class="matching-line">Matching with <strong>${esc(name)}</strong> · ${skillCount} ${skillCount===1?'saved skill':'saved skills'}</p>
+  </section>`;
+}
+function jobsTabsSection(list){
+  const isSaved=state.jobsTab==='saved';
+  const sources=state.sources.length&&!isSaved?`<details class="sources-collapse"><summary class="sources-toggle">${icon('layers')}Sources <span class="sources-count">${state.sources.length}</span>${icon('arrow')}</summary><div class="source-status">${state.sources.map(s=>`<span class="source-item ${s.ok?'':'failed'}" title="${esc(s.message)}"><span class="live-dot"></span>${esc(s.board)} · ${s.ok?`${s.count} live roles`:'unavailable'}</span>`).join('')}</div></details>`:'';
+  const loc=!isSaved?String(state.filters.location||'').trim():'';
+  const countLabel=isSaved?`${list.length} saved ${list.length===1?'role':'roles'}`:`${list.length} relevant ${list.length===1?'role':'roles'}${loc?` in ${esc(loc)}`:''}`;
+  const metaRight=!isSaved&&state.fetched?`<span class="results-meta-text">${state.fetchedCount} listings checked · fetched ${timeAgo(state.fetched)}</span>`:'';
+  return `<div class="jobs-results-chrome">
+    <div class="jobs-tabs" role="tablist" aria-label="Job views">
+      <button type="button" role="tab" aria-selected="${!isSaved}" class="jobs-tab ${!isSaved?'active':''}" data-action="jobs-tab" data-tab="all">Browse all</button>
+      <button type="button" role="tab" aria-selected="${isSaved}" class="jobs-tab ${isSaved?'active':''}" data-action="jobs-tab" data-tab="saved">Saved <span class="tab-count-chip">${state.savedJobs.length}</span></button>
+    </div>
+    <div class="results-header"><p class="results-count">${countLabel}${loc?` <button class="filter-clear" type="button" data-action="clear-location">Clear location</button>`:''}</p><div class="results-meta-right">${metaRight}${sources}</div></div>
+  </div>`;
+}
+function overlapRow(n){
+  if(n<1)return '';
+  const tier=n>=5?'Strong overlap':n>=3?'Good overlap':'Some overlap';
+  const filled=Math.min(5,n);
+  const segs=Array.from({length:5},(_,i)=>`<span class="${i<filled?'seg-filled':'seg-empty'}"></span>`).join('');
+  const label=`${tier}, ${n} of your skills appear in this listing`;
+  const countText=`${n} ${n===1?'skill':'skills'}`;
+  return `<div class="job-overlap" aria-label="${esc(label)}"><div class="job-overlap-segs" aria-hidden="true">${segs}</div><p class="job-overlap-text"><strong>${tier}</strong> · ${countText}</p></div>`;
+}
+function cardInnerChips(job){
+  const skills=job.matched_skills||[];
+  const matched=skills.map(s=>({label:s,matched:true}));
+  const fill=skills.length<3
+    ?[job.job_type,locationType(job)]
+        .filter(Boolean)
+        .filter((v,i,arr)=>arr.findIndex(x=>x.toLowerCase()===v.toLowerCase())===i)
+        .filter(v=>!skills.some(s=>s.toLowerCase()===v.toLowerCase()))
+        .map(s=>({label:s,matched:false}))
+    :[];
+  const all=[...matched,...fill];
+  if(!all.length)return '';
+  const shown=all.slice(0,3),more=all.length-shown.length;
+  const chipsHTML=shown.map(c=>c.matched
+    ?`<span class="job-chip job-chip-matched">${icon('check')}<span>${esc(c.label)}</span></span>`
+    :`<span class="job-chip">${esc(c.label)}</span>`).join('');
+  const moreHTML=more>0?`<span class="job-chip job-chip-more">+${more}</span>`:'';
+  return `<div class="job-card-panel">${chipsHTML}${moreHTML}</div>`;
+}
+function jobCard(job){
+  const skills=job.matched_skills||[],n=skills.length;
+  const saved=isJobSaved(job.id);
+  const src=sourceLabel(job.source);
+  const loc=cleanLocation(job.location);
+  const type=String(job.job_type||'').trim();
+  return `<article class="job-card" data-action="select-job" data-id="${esc(job.id)}" tabindex="0" role="button" aria-label="Open details for ${esc(job.title)} at ${esc(job.company)}">
+    <div class="job-card-main">
+      <header class="job-card-top">
+        ${companyMark(job.company, jobLogoURL(job))}
+        <div class="job-card-actions">
+          ${src?`<span class="source-chip">${esc(src)}</span>`:''}
+          <button class="job-icon-btn" type="button" data-action="share-job" data-id="${esc(job.id)}" aria-label="Share ${esc(job.title)} at ${esc(job.company)}">${icon('share')}</button>
+          <button class="job-icon-btn job-bookmark-btn ${saved?'is-saved':''}" type="button" data-action="bookmark-job" data-id="${esc(job.id)}" aria-pressed="${saved?'true':'false'}" aria-label="${saved?'Remove saved':'Save'} ${esc(job.title)} at ${esc(job.company)}">${icon(saved?'bookmarkFilled':'bookmark')}</button>
+        </div>
+      </header>
+      <div class="job-card-titles">
+        <p class="company-name">${esc(job.company)}</p>
+        <h3>${esc(job.title)}</h3>
+      </div>
+      ${overlapRow(n)}
+      ${cardInnerChips(job)}
+    </div>
+    <div class="job-card-bottom">
+      <hr class="job-card-divider">
+      <footer class="job-card-footer">
+        <div class="job-card-meta">
+          ${loc?`<span class="job-card-meta-item">${icon('pin')}<span>${esc(loc)}</span></span>`:''}
+          ${type?`<span class="job-card-meta-item">${icon('briefcase')}<span>${esc(type)}</span></span>`:''}
+        </div>
+        <button class="button job-card-analyse" type="button" data-action="analyse-job" data-id="${esc(job.id)}" ${isBusy()?'disabled':''}>Analyse</button>
+      </footer>
+    </div>
+  </article>`;
+}
 function renderJobs() {
-  const heading=titleBlock('OPPORTUNITIES','Find your next role.','Live company listings, matched to the skills in your resume.');
+  const heading=jobsHero();
   if(!state.candidate) return heading+empty('search','Start with your resume.','Upload your resume so we can connect live job listings with your actual skills and preferred role.','upload','Upload your resume');
   if(!state.candidate.confirmed)return heading+empty('checkCircle','Review your extracted profile first.','Confirm the details before matching jobs or enhancing your resume.','review-profile','Review profile');
-  const search=`<form id="search-form" class="search-bar"><div class="input-wrap">${icon('search')}<label class="sr-only" for="role-search">Preferred role</label><input id="role-search" name="role" required minlength="2" maxlength="150" value="${esc(state.filters.role)}" placeholder="e.g. Software Developer Intern"></div><div class="input-wrap location-input">${icon('location')}<label class="sr-only" for="location-search">Location filter</label><input id="location-search" name="location" maxlength="150" value="${esc(state.filters.location)}" placeholder="Location or remote"></div><button class="button button-primary" type="submit" ${isBusy()?'disabled':''}>${state.busy==='discover'?'<span class="spinner"></span>':icon('search')}Find roles</button><label class="check-label"><input type="checkbox" name="entry_only" ${state.filters.entry_only?'checked':''}>Early-career titles only</label></form>`;
-  const profilebar=`<div class="profile-info-bar"><span>Matching with <strong>${esc(state.candidate.profile.name||'your saved profile')}</strong> · ${state.candidate.profile.skills.length} saved skills</span><button class="button-link" data-action="edit-profile">Edit profile ${icon('arrow')}</button></div>`;
-  if(state.busy==='analyse')return heading+loading('Analysing this role.','Gemini is checking the role, tailoring your saved facts, and verifying the wording. This can take a minute or two.',['Read the requirements','Tailor your experience','Verify & generate PDF']);
+  if(state.busy==='analyse')return heading+loading('Analysing this role.','Gemini is checking the role, tailoring your saved facts, and verifying the wording. This can take a minute or two.',['Read job requirements','Find required skills','Tailor your saved facts','Check every rewrite','Create the PDF']);
+  const search=jobsSearchSection();
   if(state.busy==='discover')return heading+search+loading('Finding published opportunities.','Fetching published listings from your configured company boards. Every result comes from a public career source.',['Fetch live roles','Compare your skills','Rank relevant titles']);
   const error=state.error?notice(state.error,'error'):'';
-  if(!state.fetched)return heading+search+profilebar+error+empty('briefcase','Search the company boards.','Search your preferred role to fetch live jobs. You can adjust the company boards in your local .env file.','find-jobs','Find matching roles');
-  const statuses=`<div class="source-status">${state.sources.map(s=>`<span class="source-item ${s.ok?'':'failed'}" title="${esc(s.message)}"><span class="live-dot"></span>${esc(s.board)} · ${s.ok?`${s.count} live roles`:'unavailable'}</span>`).join('')}${!state.sources.length?'No sources configured. Add GREENHOUSE_BOARDS or LEVER_BOARDS to .env and restart.':''}</div>`;
-  const toolbar=`<div class="results-toolbar"><strong>${state.jobs.length} relevant ${state.jobs.length===1?'role':'roles'}</strong><small>${state.fetchedCount} listings checked · Fetched ${timeAgo(state.fetched)}</small></div>`;
-  if(!state.jobs.length)return heading+search+profilebar+error+toolbar+statuses+empty('search','No roles match these filters.','No listings matched these filters. Try a broader role title, remove the location filter, or change your configured company boards.');
-  const selected=state.jobs.find(j=>j.id===state.selected)||state.jobs[0];
-  return heading+search+profilebar+error+toolbar+statuses+`<div class="job-layout"><div class="job-list" role="list" aria-label="Matching jobs">${state.jobs.map(job=>`<div role="listitem"><button class="job-card ${job.id===selected.id?'selected':''}" data-action="select-job" data-id="${esc(job.id)}" aria-pressed="${job.id===selected.id}"><div class="job-card-head"><span class="company-logo">${esc(initials(job.company))}</span><div><div class="company-name">${esc(job.company)}</div><div class="job-source">${esc(sectionName(job.source))} · Public career board</div></div></div><h3>${esc(job.title)}</h3><div class="job-meta"><span>${icon('location')}${esc(job.location)}</span>${job.job_type?`<span>${icon('briefcase')}${esc(job.job_type)}</span>`:''}</div><div class="tag-list">${job.matched_skills.slice(0,4).map(s=>tag(s)).join('')}</div><div class="job-match">${icon('focus')}${job.matched_skills.length?`${job.matched_skills.length} of your skills ${job.matched_skills.length===1?'appears':'appear'} in this role`:'Title matches your search'}</div></button></div>`).join('')}</div><section class="panel job-detail" aria-label="Selected job details">${jobDetail(selected)}</section></div>`;
+  const isSaved=state.jobsTab==='saved';
+  const list=isSaved?state.savedJobs:state.jobs;
+  if(!isSaved&&!state.fetched){
+    return heading+search+jobsTabsSection([])+error+empty('briefcase','Search the company boards.','Search your preferred role to fetch live jobs. You can adjust the company boards in your local .env file.','find-jobs','Find matching roles');
+  }
+  const chrome=jobsTabsSection(list);
+  if(isSaved&&!list.length){
+    return heading+search+chrome+error+empty('bookmark','No saved roles yet.','Bookmark roles while browsing to revisit or analyse them here later.','browse-all','Browse all roles');
+  }
+  if(!list.length)return heading+search+chrome+error+empty('search','No roles match these filters.','No listings matched these filters. Try a broader role title, remove the location filter, or change your configured company boards.','reset-filters','Clear filters');
+  return heading+search+chrome+error+`<div class="job-grid" aria-label="${isSaved?'Saved jobs':'Matching jobs'}">${list.map(jobCard).join('')}</div>`;
 }
 
 function jobDescription(text) {
-  return text.split('\n').map(line=>{
-    if(!line.trim())return '';
-    const heading=line.length<85&&/^(?:about (?:us|the (?:role|team|company))|(?:key )?responsibilities|(?:minimum |preferred )?(?:qualifications|requirements)|what you(?:’|')ll (?:do|bring)|who you are|benefits|bonus points|available locations|desirable skills)/i.test(line.trim());
-    return heading?`<h4 class="jd-heading">${esc(line)}</h4>`:`<p>${esc(line)}</p>`;
-  }).join('');
+  const out=[];let bullets=[];
+  const flush=()=>{if(bullets.length){out.push(`<ul class="jd-list">${bullets.map(b=>`<li>${esc(b)}</li>`).join('')}</ul>`);bullets=[];}};
+  for(const raw of String(text||'').split('\n')){
+    const line=raw.trim();
+    if(!line){flush();continue;}
+    if(/^[-•*]\s+/.test(line)){bullets.push(line.replace(/^[-•*]\s+/,''));continue;}
+    flush();
+    const heading=line.length<85&&/^(?:about (?:us|the (?:role|team|company))|(?:key )?responsibilities|(?:minimum |preferred )?(?:qualifications|requirements)|what you(?:’|')ll (?:do|bring)|who you are|benefits|bonus points|available locations|desirable skills)/i.test(line);
+    out.push(heading?`<h4 class="jd-heading">${esc(line)}</h4>`:`<p>${esc(line)}</p>`);
+  }
+  flush();
+  return out.join('');
 }
-function jobDetail(job) {return `<div class="detail-header"><div class="detail-company"><div class="company-logo">${esc(initials(job.company))}</div><div><div class="company-name">${esc(job.company)}</div><small class="job-source">Published on ${esc(sectionName(job.source))}</small></div></div><h2>${esc(job.title)}</h2><div class="job-meta"><span>${icon('location')}${esc(job.location)}</span>${job.job_type?`<span>${icon('briefcase')}${esc(job.job_type)}</span>`:''}</div><div class="detail-actions"><button class="button button-primary" data-action="analyse-job" data-id="${esc(job.id)}" ${isBusy()?'disabled':''}>${icon('focus')}Analyse & enhance${icon('arrow')}</button><a class="button button-secondary" href="${safeURL(job.url)}" target="_blank" rel="noopener noreferrer">View listing${icon('external')}</a></div></div><div class="detail-match-note"><strong>Why this role?</strong> ${esc(job.match_reasons.join(' · '))}.<br>Skill mentions help with discovery; required-skill coverage is assessed separately.</div><div class="detail-body"><h3>About the opportunity</h3><div class="job-description">${jobDescription(job.description||'This source did not provide a description. Open the employer listing for details.')}</div></div>`;}
+function currentJobHashId(){
+  const raw=location.hash.slice(1);
+  if(!raw.startsWith('jobs/'))return null;
+  try{return decodeURIComponent(raw.slice(5))||null;}catch{return null;}
+}
+function activeJobList(){return state.jobsTab==='saved'?state.savedJobs:state.jobs;}
+function findJobById(id){return activeJobList().find(j=>j.id===id)||state.jobs.find(j=>j.id===id)||state.savedJobs.find(j=>j.id===id)||null;}
+function saveSearchCache(){
+  try{sessionStorage.setItem('careerlens:lastSearch',JSON.stringify({jobs:state.jobs,sources:state.sources,fetched:state.fetched,fetchedCount:state.fetchedCount,filters:state.filters}));}catch{}
+}
+function loadSearchCache(){
+  try{
+    const raw=sessionStorage.getItem('careerlens:lastSearch');
+    if(!raw)return;
+    const cached=JSON.parse(raw);
+    if(Array.isArray(cached.jobs)){
+      state.jobs=cached.jobs;state.sources=cached.sources||[];state.fetched=cached.fetched||null;state.fetchedCount=Number(cached.fetchedCount)||0;
+      if(cached.filters)state.filters={role:cached.filters.role||state.filters.role,location:cached.filters.location||'',entry_only:!!cached.filters.entry_only};
+    }
+  }catch{}
+}
+function clearSearchCache(){try{sessionStorage.removeItem('careerlens:lastSearch');}catch{}}
+
+function jobDetail(job) {
+  const loc=cleanLocation(job.location);
+  const type=String(job.job_type||'').trim();
+  const skills=job.matched_skills||[],n=skills.length;
+  const reasons=(job.match_reasons||[]).map(r=>`<span class="job-panel-reason-chip">${esc(r)}</span>`).join('');
+  const skillsSentence=n>0
+    ?`${n} of your saved skills appear in this listing: ${skills.join(', ')}.`
+    :'None of your saved skills appeared directly in this listing.';
+  const skillsPanel=n>0
+    ?`<section class="job-panel-skills" aria-label="Matched skills"><span class="job-panel-skills-label">Matched skills</span><div class="job-panel-skills-list">${skills.map(s=>`<span class="job-chip job-chip-matched">${icon('check')}<span>${esc(s)}</span></span>`).join('')}</div></section>`
+    :'';
+  return `${(loc||type)?`<div class="job-panel-meta">${loc?`<span class="job-chip">${icon('pin')}<span>${esc(loc)}</span></span>`:''}${type?`<span class="job-chip">${icon('briefcase')}<span>${esc(type)}</span></span>`:''}</div>`:''}
+  <section class="job-panel-why" aria-label="Why this role">
+    <h3>Why this role?</h3>
+    ${reasons?`<div class="job-panel-reasons">${reasons}</div>`:''}
+    <p>${esc(skillsSentence)}</p>
+  </section>
+  ${skillsPanel}
+  <div class="job-panel-description">${jobDescription(job.description||'This source did not provide a description. Open the employer listing for details.')}</div>
+  <p class="job-panel-coverage-note">Skill mentions help with discovery; required-skill coverage is assessed separately.</p>`;
+}
+
+function renderJobPanel(index, list=activeJobList()){
+  const job=list[index];if(!job)return;
+  state.panelJobId=job.id;
+  const src=sourceLabel(job.source);
+  const saved=isJobSaved(job.id);
+  const comp=$('#job-panel-company');
+  if(comp){
+    comp.innerHTML=`${companyMark(job.company, jobLogoURL(job))}<div><div class="company-name">${esc(job.company)}</div><div class="job-source">${src?`Published on ${esc(src)}`:'Public career board'}</div></div>`;
+  }
+  const title=$('#job-panel-title');if(title)title.textContent=job.title||'';
+  const body=$('#job-panel-body');if(body){body.innerHTML=jobDetail(job);hydrateIcons(body);body.scrollTop=0;}
+  const footer=$('#job-panel-footer');
+  if(footer){
+    footer.innerHTML=`<div class="job-panel-footer-left">
+      <button class="job-icon-btn job-bookmark-btn ${saved?'is-saved':''}" type="button" data-action="bookmark-job" data-id="${esc(job.id)}" aria-pressed="${saved?'true':'false'}" aria-label="${saved?'Remove saved':'Save'} ${esc(job.title)} at ${esc(job.company)}">${icon(saved?'bookmarkFilled':'bookmark')}</button>
+      <button class="job-icon-btn" type="button" data-action="share-job" data-id="${esc(job.id)}" aria-label="Share ${esc(job.title)} at ${esc(job.company)}">${icon('share')}</button>
+      <a class="job-panel-outline-btn" href="${safeURL(job.url)}" target="_blank" rel="noopener noreferrer">Open original posting${icon('external')}</a>
+    </div>
+    <button class="button job-panel-analyse-btn" type="button" data-action="analyse-job" data-id="${esc(job.id)}" ${isBusy()?'disabled':''}>Analyse &amp; enhance</button>`;
+    hydrateIcons(footer);
+  }
+  $('#job-panel-count').textContent=`${index+1} of ${list.length}`;
+  $('#job-panel-prev').disabled=index<=0;
+  $('#job-panel-next').disabled=index>=list.length-1;
+}
+function openJobPanel(id, trigger=null, updateHash=true){
+  let list=activeJobList();
+  let index=list.findIndex(j=>j.id===id);
+  if(index<0){
+    const other=state.jobsTab==='saved'?state.jobs:state.savedJobs;
+    const altIdx=other.findIndex(j=>j.id===id);
+    if(altIdx>=0){
+      state.jobsTab=state.jobsTab==='saved'?'all':'saved';
+      list=other;index=altIdx;
+      render();
+    }
+  }
+  if(index<0)return;
+  const layer=$('#job-panel-layer');if(!layer)return;
+  if(layer.hidden){
+    panelTrigger=trigger||$$('.job-card').find(c=>c.dataset.id===id)||document.activeElement;
+    layer.hidden=false;document.documentElement.classList.add('panel-open');
+    const shell=$('.app-shell');if(shell)shell.inert=true;
+    const sb=$('#sidebar');if(sb)sb.inert=true;
+  }
+  renderJobPanel(index,list);
+  if(updateHash){
+    const targetHash=`#jobs/${encodeURIComponent(id)}`;
+    if(location.hash!==targetHash)location.hash=targetHash;
+  }
+  $('#job-panel .job-panel-close')?.focus({preventScroll:true});
+}
+function closeJobPanel(restoreFocus=true, updateHash=true){
+  const layer=$('#job-panel-layer');if(!layer||layer.hidden)return;
+  layer.hidden=true;document.documentElement.classList.remove('panel-open');state.panelJobId=null;
+  const shell=$('.app-shell');if(shell)shell.inert=false;
+  updateSidebarAccess();
+  if(updateHash&&location.hash.startsWith('#jobs/')){
+    history.replaceState(null,'',`${location.pathname}${location.search}#jobs`);
+  }
+  const target=panelTrigger&&document.contains(panelTrigger)?panelTrigger:null;panelTrigger=null;
+  if(state.jobsTab==='saved'&&currentRoute()==='jobs')render();
+  if(restoreFocus&&target&&document.contains(target))target.focus({preventScroll:true});
+}
+function navigatePanel(delta){
+  const list=activeJobList();
+  const idx=list.findIndex(j=>j.id===state.panelJobId),next=idx+delta;
+  if(idx<0||next<0||next>=list.length)return false;
+  renderJobPanel(next,list);
+  if(location.hash.startsWith('#jobs/')){
+    history.replaceState(null,'',`${location.pathname}${location.search}#jobs/${encodeURIComponent(list[next].id)}`);
+  }
+  return true;
+}
+function panelFocusables(){
+  const panel=$('#job-panel');if(!panel)return [];
+  return $$('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])',panel).filter(el=>el.offsetParent!==null||el===document.activeElement);
+}
 
 function profileFact(fact) {
   let lines=fact.text.split('\n').map(line=>line.trim()).filter(Boolean);
@@ -153,31 +1257,54 @@ function profileFact(fact) {
   if(!grouped)return `<section class="resume-entry"><p>${esc(fact.text)}</p></section>`;
   return `<section class="resume-entry"><h4>${esc(lines[0])}</h4><ul>${lines.slice(1).map(line=>`<li>${esc(line.replace(/^[-•*]\s+/,''))}</li>`).join('')}</ul></section>`;
 }
-function profileDocument(profile, order=sections, diffMap=null, original=false) {
-  return `<div class="profile-document-head"><h2>${esc(profile.name||'Your resume')}</h2><div class="contact-line">${[profile.email,profile.phone,profile.location].filter(Boolean).map(esc).join(' · ')}${profile.links.length?'<br>'+profile.links.map(esc).join('<br>'):''}</div></div>${profile.skills.length?`<section class="resume-section"><h3>Skills</h3><div class="tag-list">${profile.skills.map(x=>tag(x)).join('')}</div></section>`:''}${[...new Set([...order,...sections])].map(section=>{const facts=profile.facts.filter(f=>f.section===section);return !facts.length?'':`<section class="resume-section"><h3>${sectionName(section)}</h3>${facts.map(f=>diffMap?`<div class="fact-text">${diffMap[f.id]?.[original?'before':'after']||esc(f.text)}</div>`:profileFact(f)).join('')}</section>`;}).join('')}`;
+function copyField(text,label){return `<span class="contact-field"><span>${esc(text)}</span><button class="copy-button" type="button" data-action="copy" data-copy="${esc(text)}" aria-label="Copy ${esc(label)}" title="Copy ${esc(label)}">${icon('copy')}</button></span>`;}
+function profileDocument(profile, order=sections, diffMap=null, original=false, copyable=false) {
+  const contacts=[profile.email,profile.phone,profile.location].filter(Boolean);
+  const contactLine=copyable
+    ?`${contacts.map((v,i)=>copyField(v,['email','phone','location'][i]||'detail')).join('<br>')}${profile.links.length?'<br>'+profile.links.map(v=>copyField(v,'link')).join('<br>'):''}`
+    :`${contacts.map(esc).join(' · ')}${profile.links.length?'<br>'+profile.links.map(esc).join('<br>'):''}`;
+  return `<div class="profile-document-head"><h2>${esc(profile.name||'Your resume')}</h2><div class="contact-line">${contactLine}</div></div>${profile.skills.length?`<section class="resume-section"><h3>Skills</h3><div class="tag-list">${profile.skills.map(x=>tag(x)).join('')}</div></section>`:''}${[...new Set([...order,...sections])].map(section=>{const facts=profile.facts.filter(f=>f.section===section);return !facts.length?'':`<section class="resume-section"><h3>${sectionName(section)}</h3>${facts.map(f=>diffMap?`<div class="fact-text">${diffMap[f.id]?.[original?'before':'after']||esc(f.text)}</div>`:profileFact(f)).join('')}</section>`;}).join('')}`;
 }
 
 function renderResume() {
   const c=state.candidate;
   if(!c)return titleBlock('YOUR EXPERIENCE','Your resume workspace.','Start with your original PDF and review the extracted profile.')+empty('file','No resume uploaded yet.','Upload a PDF resume. Gemini will extract your skills, education, projects and experience into an editable profile.','upload','Upload your resume');
   const heading=titleBlock('YOUR EXPERIENCE','Your resume workspace.','Review your saved profile. This is the source for every role-specific resume.',`<div class="responsive-actions"><button class="button button-secondary" data-action="preview-original">${icon('eye')}Original PDF</button><button class="button button-primary" data-action="${state.editing?'cancel-edit':'edit-profile'}">${icon(state.editing?'close':'edit')}${state.editing?'Cancel':'Edit profile'}</button></div>`);
-  if(state.editing) return heading+`<form id="profile-form" class="panel edit-form"><div class="section-header"><h2>Edit your saved profile</h2>${badge('Your edits become the source of truth','blue')}</div>${notice('Only add information that is true. Future tailoring uses this profile; earlier saved assessments keep their original snapshots.')}<div class="form-grid"><label>Full name<input name="name" maxlength="200" value="${esc(c.profile.name)}"></label><label>Preferred role<input name="preferred_role" required minlength="2" maxlength="150" value="${esc(c.preferred_role)}"></label><label>Email<input name="email" type="email" value="${esc(c.profile.email)}"></label><label>Phone<input name="phone" maxlength="100" value="${esc(c.profile.phone)}"></label><label>Location<input name="location" maxlength="300" value="${esc(c.profile.location)}"></label><label>Links <span class="optional">one per line</span><textarea name="links" rows="2">${esc(c.profile.links.join('\n'))}</textarea></label><label class="full">Skills <span class="optional">separate with commas</span><textarea name="skills" rows="2">${esc(c.profile.skills.join(', '))}</textarea></label></div>${sections.map(s=>`<section class="edit-section"><h3>${sectionName(s)}</h3><p>Separate facts with a blank line. Keep titles, dates and supporting details together.</p><label class="sr-only" for="edit-${s}">${sectionName(s)} facts</label><textarea name="${s}" id="edit-${s}" rows="5">${esc(c.profile.facts.filter(f=>f.section===s).map(f=>f.text).join('\n\n'))}</textarea></section>`).join('')}<div id="profile-error"></div><div class="form-actions"><button class="button button-primary" type="submit" ${isBusy()?'disabled':''}>${icon('check')}Save profile</button><button class="button button-secondary" type="button" data-action="cancel-edit">Cancel</button></div><p class="form-saved-note">Your original uploaded PDF stays available. Profile edits apply to future tailored versions.</p></form>`;
+  if(state.editing) return heading+`<form id="profile-form" class="panel edit-form"><div class="section-header"><h2>Edit your saved profile</h2><div class="responsive-actions"><span id="profile-dirty" class="badge badge-amber" hidden>Unsaved edits</span>${badge('Your edits become the source of truth','blue')}</div></div>${notice('Only add information that is true. Future tailoring uses this profile; earlier saved assessments keep their original snapshots.')}<div class="form-grid"><label>Full name<input name="name" maxlength="200" value="${esc(c.profile.name)}"></label><label>Preferred role<input name="preferred_role" required minlength="2" maxlength="150" value="${esc(c.preferred_role)}"></label><label>Email<input name="email" type="email" value="${esc(c.profile.email)}"></label><label>Phone<input name="phone" maxlength="100" value="${esc(c.profile.phone)}"></label><label>Location<input name="location" maxlength="300" value="${esc(c.profile.location)}"></label><label>Links <span class="optional">one per line</span><textarea name="links" rows="2">${esc(c.profile.links.join('\n'))}</textarea></label><label class="full">Skills <span class="optional">separate with commas</span><textarea name="skills" rows="2">${esc(c.profile.skills.join(', '))}</textarea></label></div>${sections.map(s=>`<section class="edit-section"><h3>${sectionName(s)}</h3><p>Separate facts with a blank line. Keep titles, dates and supporting details together.</p><label class="sr-only" for="edit-${s}">${sectionName(s)} facts</label><textarea name="${s}" id="edit-${s}" rows="5">${esc(c.profile.facts.filter(f=>f.section===s).map(f=>f.text).join('\n\n'))}</textarea></section>`).join('')}<div id="profile-error"></div><div class="form-actions"><button class="button button-primary" type="submit" ${isBusy()?'disabled':''}>${icon('check')}Save profile</button><button class="button button-secondary" type="button" data-action="cancel-edit">Cancel</button></div><p class="form-saved-note">Your original uploaded PDF stays available. Profile edits apply to future tailored versions.</p></form>`;
   const confirmation=c.confirmed?notice('Profile confirmed. You can find jobs and enhance your resume.'):`<div class="profile-info-bar"><span>Review the extracted details below. Edit anything Gemini missed, then confirm this profile.</span><button class="button button-primary" data-action="confirm-profile" ${isBusy()?'disabled':''}>${icon('check')}Confirm profile & find jobs</button></div>`;
-  return heading+confirmation+`<div class="profile-layout"><article class="panel profile-document">${profileDocument(c.profile)}</article><aside class="resume-side"><section class="panel"><div class="eyebrow">PROFILE STATUS</div><div class="profile-verified">${icon('checkCircle')}Extracted & saved locally</div><p>${c.profile.skills.length} skills · ${c.profile.facts.length} facts<br>Updated ${fmtDate(c.updated_at)}</p><button class="button button-secondary" data-action="preview-original">${icon('eye')}View original PDF</button></section><section class="panel"><h3>Your preferred direction</h3><p>${esc(c.preferred_role)}</p><button class="button button-primary" data-action="find-jobs">${icon('search')}Find matching roles</button></section><section class="panel"><h3>A profile you can trust</h3><p>Review the extracted details and correct anything Gemini missed. Tailoring uses your saved facts, with an independent check on rewritten claims.</p><button class="button button-quiet" data-action="upload">${icon('upload')}Replace original resume</button></section></aside></div>`;
+  return heading+confirmation+`<div class="profile-layout"><article class="panel profile-document">${profileDocument(c.profile,sections,null,false,true)}</article><aside class="resume-side"><section class="panel"><div class="eyebrow">PROFILE STATUS</div><div class="profile-verified">${icon('checkCircle')}${state.dirty?'Unsaved edits':'All changes saved'}</div><p>${c.profile.skills.length} skills · ${c.profile.facts.length} facts<br>Updated ${fmtDate(c.updated_at)}</p><button class="button button-secondary" data-action="preview-original">${icon('eye')}View original PDF</button></section><section class="panel"><h3>Your preferred direction</h3><p>${esc(c.preferred_role)}</p><button class="button button-primary" data-action="find-jobs">${icon('search')}Find matching roles</button></section><section class="panel"><h3>A profile you can trust</h3><p>Review the extracted details and correct anything Gemini missed. Tailoring uses your saved facts, with an independent check on rewritten claims.</p><button class="button button-quiet" data-action="upload">${icon('upload')}Replace original resume</button></section></aside></div>`;
 }
 
+function historyMatches(r) {
+  const q=(state.historyQuery||'').trim().toLowerCase();
+  if(q&&!`${r.job.title} ${r.job.company} ${r.job.location||''}`.toLowerCase().includes(q))return false;
+  if(state.historyStatus==='simulated'&&!r.simulations?.length)return false;
+  if(state.historyStatus==='prepared'&&r.simulations?.length)return false;
+  return true;
+}
+function historyRows(records) {
+  return records.map(r=>`<tr><td><span class="table-role">${esc(r.job.title)}</span><span class="table-company">${esc(r.job.company)} · ${esc(r.job.location)}</span></td><td><span class="coverage-number">${percent(r.tailored_score)}<small>${r.tailored_score.matched_count} / ${r.tailored_score.total} required skills</small></span></td><td>${r.simulations?.length?badge('Simulated','amber'):badge('Prepared','blue')}</td><td>${fmtDate(r.created_at)}</td><td><div class="table-actions"><button class="button-link" data-action="open-record" data-id="${r.id}">Open${icon('arrow')}</button><a class="button-link" href="${safeURL(r.job.url)}" target="_blank" rel="noopener noreferrer" aria-label="Open original posting for ${esc(r.job.title)}" title="Open original posting">${icon('external')}</a><a class="button-link" href="/api/history/${r.id}/pdf" aria-label="Download resume for ${esc(r.job.title)}" title="Download PDF">${icon('download')}</a></div></td></tr>`).join('');
+}
+function updateHistoryView() {
+  const body=$('#history-body');if(!body)return;
+  const records=state.history.filter(historyMatches);
+  body.innerHTML=records.length?historyRows(records):'<tr><td colspan="5"><div class="history-empty"><strong>No saved assessments match these filters.</strong><p>Try a different role or company word, or clear the filters.</p><button class="button button-secondary button-small" data-action="clear-history-filters">Clear filters</button></div></td></tr>';
+  const count=$('#history-count');if(count)count.textContent=`Showing ${records.length} of ${state.history.length}`;
+}
 function renderHistory() {
   const heading=titleBlock('SAVED WORK','Your application history.','Every prepared resume, linked to its role, assessment and original profile.');
   if(!state.history.length)return heading+empty('history','No saved assessments yet.','Prepared resumes and local test submissions will appear here. Each assessment is saved separately, so your earlier versions stay available.',state.candidate?'find-jobs':'upload',state.candidate?'Discover roles':'Upload your resume');
-  return heading+`<div class="table-wrap" tabindex="0" role="region" aria-label="Saved assessments"><table><thead><tr><th>Role & company</th><th>Skill coverage</th><th>Status</th><th>Prepared</th><th>Actions</th></tr></thead><tbody>${state.history.map(r=>`<tr><td><span class="table-role">${esc(r.job.title)}</span><span class="table-company">${esc(r.job.company)} · ${esc(r.job.location)}</span></td><td><span class="coverage-number">${percent(r.tailored_score)}<small>${r.tailored_score.matched_count} / ${r.tailored_score.total} required skills</small></span></td><td>${r.simulations?.length?badge('Simulated','amber'):badge('Prepared','blue')}</td><td>${fmtDate(r.created_at)}</td><td><div class="table-actions"><button class="button-link" data-action="open-record" data-id="${r.id}">Open${icon('arrow')}</button><a class="button-link" href="/api/history/${r.id}/pdf" aria-label="Download resume for ${esc(r.job.title)}">${icon('download')}</a></div></td></tr>`).join('')}</tbody></table></div><p class="history-note">Coverage is a local required-skill check, not an employer ATS score. “Simulated” means a local test receiver only.</p>`;
+  const records=state.history.filter(historyMatches);
+  const filters=`<div class="history-filters"><div class="input-wrap">${icon('search')}<label class="sr-only" for="history-query">Filter history</label><input id="history-query" type="search" maxlength="150" placeholder="Filter by role, company or location" value="${esc(state.historyQuery)}"></div><label class="sr-only" for="history-status">Status filter</label><select id="history-status"><option value="all" ${state.historyStatus==='all'?'selected':''}>All statuses</option><option value="prepared" ${state.historyStatus==='prepared'?'selected':''}>Prepared</option><option value="simulated" ${state.historyStatus==='simulated'?'selected':''}>Simulated</option></select><span class="history-count" id="history-count">Showing ${records.length} of ${state.history.length}</span></div>`;
+  return heading+filters+`<div class="table-wrap" tabindex="0" role="region" aria-label="Saved assessments"><table><thead><tr><th>Role & company</th><th>Skill coverage</th><th>Status</th><th>Prepared</th><th>Actions</th></tr></thead><tbody id="history-body">${records.length?historyRows(records):'<tr><td colspan="5"><div class="history-empty"><strong>No saved assessments match these filters.</strong><p>Try a different role or company word, or clear the filters.</p><button class="button button-secondary button-small" data-action="clear-history-filters">Clear filters</button></div></td></tr>'}</tbody></table></div><p class="history-note">Coverage is a local required-skill check, not an employer ATS score. “Simulated” means a local test receiver only.</p>`;
 }
 
 function renderAssessment() {
-  if(state.busy==='analyse')return loading('Analysing this role.','Analysing requirements, tailoring your saved experience, and checking every rewritten claim. This can take a minute or two.',['Read the requirements','Tailor your experience','Verify & generate PDF']);
+  if(state.busy==='analyse')return loading('Analysing this role.','Analysing requirements, tailoring your saved experience, and checking every rewritten claim. This can take a minute or two.',['Read job requirements','Find required skills','Tailor your saved facts','Check every rewrite','Create the PDF']);
   const r=state.record;
   if(!r)return empty('file','Open a saved role.','Choose a role from your application history or analyse a published job to open its workspace.','view-history','View application history');
   const tabs=[['analysis','Role analysis'],['comparison','Resume comparison'],['coverage','Skill coverage'],['review','Review application']];
-  return `<button class="button-link back-link" data-action="back-jobs">${icon('back')}Back to opportunities</button><div class="assessment-header"><div><div class="eyebrow">YOUR ROLE WORKSPACE ${r.simulations?.length?'· SIMULATED':'· PREPARED'}</div><h1>${esc(r.job.title)}</h1><div class="job-meta"><span>${icon('briefcase')}${esc(r.job.company)}</span><span>${icon('location')}${esc(r.job.location)}</span><span>${fmtDate(r.created_at)}</span><span>${badge(percent(r.tailored_score)+' required-skill coverage','blue')}</span></div></div><div class="assessment-actions"><button class="button button-secondary" data-action="preview-pdf">${icon('eye')}Preview PDF</button><a class="button button-primary" href="/api/history/${r.id}/pdf">${icon('download')}Download PDF</a></div></div><div class="tab-bar" role="tablist" aria-label="Assessment sections">${tabs.map(([id,label])=>`<button id="tab-${id}" role="tab" aria-controls="assessment-panel" aria-selected="${state.tab===id}" tabindex="${state.tab===id?'0':'-1'}" class="${state.tab===id?'active':''}" data-action="tab" data-tab="${id}">${label}</button>`).join('')}</div><section id="assessment-panel" role="tabpanel" aria-labelledby="tab-${state.tab}">${savedVersionNotice(r)}${({analysis:analysisView,comparison:comparisonView,coverage:coverageView,review:reviewView})[state.tab](r)}</section>`;
+  return `<button class="button-link back-link" data-action="back-jobs">${icon('back')}Back to opportunities</button>${state.error?notice(state.error,'error'):''}<div class="assessment-header"><div><div class="eyebrow">YOUR ROLE WORKSPACE ${r.simulations?.length?'· SIMULATED':'· PREPARED'}</div><h1>${esc(r.job.title)}</h1><div class="job-meta"><span>${icon('briefcase')}${esc(r.job.company)}</span><span>${icon('location')}${esc(r.job.location)}</span><span>${fmtDate(r.created_at)}</span><span>${badge(percent(r.tailored_score)+' required-skill coverage','blue')}</span></div></div><div class="assessment-actions"><a class="button button-secondary" href="${safeURL(r.job.url)}" target="_blank" rel="noopener noreferrer">${icon('external')}Open posting</a><details class="export-menu"><summary class="button button-secondary">${icon('download')}Export</summary><div class="export-options"><a href="/api/history/${r.id}/export?format=docx">Word (.docx)</a><a href="/api/history/${r.id}/export?format=txt">Plain text (.txt)</a></div></details><button class="button button-secondary" data-action="preview-pdf">${icon('eye')}Preview PDF</button><a class="button button-primary" href="/api/history/${r.id}/pdf">${icon('download')}Download PDF</a></div></div><div class="tab-bar" role="tablist" aria-label="Assessment sections">${tabs.map(([id,label])=>`<button id="tab-${id}" role="tab" aria-controls="assessment-panel" aria-selected="${state.tab===id}" tabindex="${state.tab===id?'0':'-1'}" class="${state.tab===id?'active':''}" data-action="tab" data-tab="${id}">${label}</button>`).join('')}</div><section id="assessment-panel" role="tabpanel" aria-labelledby="tab-${state.tab}">${savedVersionNotice(r)}${({analysis:analysisView,comparison:comparisonView,coverage:coverageView,review:reviewView})[state.tab](r)}</section>`;
 }
 
 function savedVersionNotice(r) {
@@ -214,7 +1341,20 @@ function diffWords(before,after) {
 
 function comparisonView(r) {
   const diffs={};r.changes.filter(c=>c.kind==='wording').forEach(c=>diffs[c.source_id]=diffWords(c.before,c.after));
-  return `<details class="format-details"><summary>Document format & source</summary>${pdfFormatNote(r)}</details><div class="comparison-toolbar"><p><del>Removed wording</del> &nbsp; <ins>Revised wording</ins> · Reordering is listed below.</p><button class="button button-secondary button-small" data-action="preview-original-record">${icon('eye')}Original PDF</button></div><div class="comparison-grid"><article class="comparison-column"><div class="comparison-label"><span>Original profile</span>${badge('Source facts')}</div><div class="comparison-document">${profileDocument(r.original_profile,sections,diffs,true)}</div></article><article class="comparison-column"><div class="comparison-label tailored"><span>Enhanced for this role</span>${badge(r.changes.some(c=>c.kind==='omission')?'Selected projects · see exclusions below':'All facts retained','blue')}</div><div class="comparison-document">${profileDocument(r.tailored_profile,r.section_order,diffs,false)}</div></article></div><section class="changes-section"><div class="section-header"><h2>What changed, and why</h2><small>${r.changes.filter(c=>c.kind==='wording').length} verified wording changes</small></div><div class="panel">${r.changes.length?r.changes.map(c=>`<div class="change-row">${badge(c.kind==='wording'?'Wording':c.kind==='order'?'Structure':c.kind==='omission'?'Project excluded':c.kind==='formatting'?'Formatting':'Original retained',c.kind==='wording'?'green':'')}<p>${esc(c.reason)}</p>${['wording','omission','formatting'].includes(c.kind)?`<details><summary>Show original and revised text</summary><div class="change-text"><strong>Original</strong><br>${esc(c.before)}<br><br><strong>Revised</strong><br>${esc(c.after||'Excluded from this version; preserved in the saved original profile.')}</div></details>`:c.kind==='order'?`<p>${esc(c.after)}</p>`:''}</div>`).join(''):'<div class="change-row"><p>No wording or structure changes were necessary. The PDF was regenerated using the saved facts.</p></div>'}</div></section>`;
+  const factSectionMap={};(r.original_profile?.facts||[]).forEach(f=>{factSectionMap[f.id]=sectionName(f.section);});
+  const wording=r.changes.filter(c=>c.kind==='wording').length,structural=r.changes.filter(c=>c.kind==='order').length,excluded=r.changes.filter(c=>c.kind==='omission').length,other=r.changes.filter(c=>!['wording','order','omission'].includes(c.kind)).length;
+  const changeList=r.changes.length?r.changes.map(c=>{
+    const secLabel=c.source_id&&factSectionMap[c.source_id]?`<span class="change-section">${esc(factSectionMap[c.source_id])}</span>`:'';
+    const badgeLabel=c.kind==='wording'?'Wording edit':c.kind==='order'?'Structure':c.kind==='omission'?'Project excluded':c.kind==='formatting'?'Formatting':'Original retained';
+    const wordDiff=c.kind==='wording'&&diffs[c.source_id]?diffs[c.source_id]:null;
+    const inlineDiff=wordDiff
+      ?`<div class="change-diff-box"><div class="change-diff-side"><span>Before</span><p>${wordDiff.before}</p></div><div class="change-diff-side is-after"><span>Suggested for this role</span><p>${wordDiff.after}</p></div></div>`
+      :(['omission','formatting'].includes(c.kind)?`<div class="change-diff-box single"><div class="change-diff-side"><span>Original</span><p>${esc(c.before)}</p></div><div class="change-diff-side is-after"><span>Note</span><p>${esc(c.after||'Excluded from this tailored PDF; preserved in your saved original profile.')}</p></div></div>`:(c.kind==='order'&&c.after?`<p class="change-order-note">${esc(c.after)}</p>`:''));
+    return `<div class="change-row"><div class="change-row-head">${badge(badgeLabel,c.kind==='wording'?'green':'')}${secLabel}</div><p class="change-reason">${esc(c.reason)}</p>${inlineDiff}</div>`;
+  }).join(''):'<div class="change-row"><p class="change-reason">No wording or structure changes were necessary. The PDF was regenerated using your saved facts.</p></div>';
+  const summary=`<div class="comparison-summary" aria-label="Comparison summary"><div class="compare-stat"><span>Required skills</span><strong>${percent(r.original_score)} → ${percent(r.tailored_score)}</strong><small>Original to enhanced coverage</small></div><div class="compare-stat"><span>Wording edits</span><strong>${wording}</strong><small>Verified against saved facts</small></div><div class="compare-stat"><span>Structure</span><strong>${structural}</strong><small>Section reorder${structural===1?'':'s'}</small></div><div class="compare-stat"><span>Projects excluded</span><strong>${excluded}</strong><small>${excluded?'Still in the original profile':other?`${other} other change${other===1?'':'s'}`:'All facts retained'}</small></div></div>`;
+  const changesPanel=`<details class="comparison-changes panel" open><summary><span><strong>Suggested changes &amp; why</strong><small>${r.changes.length} change${r.changes.length===1?'':'s'} · ${wording} verified wording edit${wording===1?'':'s'}</small></span>${icon('arrow')}</summary><div class="change-list">${changeList}</div></details>`;
+  return `<details class="format-details"><summary>Document format & source</summary>${pdfFormatNote(r)}</details><div class="comparison-toolbar"><p><del>Removed wording</del> &nbsp; <ins>Revised wording</ins> · Highlighted inline across both versions.</p><button class="button button-secondary button-small" data-action="preview-original-record">${icon('eye')}Original PDF</button></div>${summary}${changesPanel}<div class="comparison-grid"><article class="comparison-column"><div class="comparison-label"><span>Original profile</span>${badge('Source facts')}</div><div class="comparison-document">${profileDocument(r.original_profile,sections,diffs,true)}</div></article><article class="comparison-column"><div class="comparison-label tailored"><span>Enhanced for this role</span>${badge(r.changes.some(c=>c.kind==='omission')?'Selected projects · see exclusions above':'All facts retained','blue')}</div><div class="comparison-document">${profileDocument(r.tailored_profile,r.section_order,diffs,false)}</div></article></div>`;
 }
 
 function coverageView(r) {
@@ -250,35 +1390,68 @@ async function previewPDF(url,title='Resume preview') {
   $('#modal-content').innerHTML=`<div class="modal-head"><h2 id="modal-title">${esc(title)}</h2><div class="responsive-actions"><a class="button button-secondary button-small" href="${esc(download)}" download>${icon('download')}Download PDF</a><button class="icon-button" data-action="close-modal" aria-label="Close PDF preview">${icon('close')}</button></div></div><div class="pdf-toolbar"><button class="icon-button" id="pdf-prev" aria-label="Previous PDF page" disabled>${icon('back')}</button><span id="pdf-pages" aria-live="polite">Loading PDF…</span><button class="icon-button" id="pdf-next" aria-label="Next PDF page" disabled>${icon('arrow')}</button></div><div class="pdf-stage" id="pdf-stage"><div class="pdf-loading"><span class="spinner"></span>Rendering your PDF…</div></div>`;
   $('#modal-content').classList.add('pdf-content');
   if(!modal.open)modal.showModal();
-  try {previewModule=await import('/static/pdf-preview.js');if(modal.open)await previewModule.openPreview(url);}
+  try {previewModule=await import('/static/pdf-preview.js');if(modal.open)await previewModule.openPreview(url, await authHeaders());}
   catch {const stage=$('#pdf-stage');if(stage)stage.innerHTML='<div class="pdf-loading">The preview could not load. Use Download PDF to open the actual file.</div>';}
 }
 
 async function refresh() {
-  const data=await api('/api/state');
-  state.candidate=data.candidate;state.history=data.history;state.configured=data.gemini_configured;state.model=data.model;state.scoringVersion=Number(data.scoring_version)||1;
+  const [data,health]=await Promise.all([api('/api/state'),api('/api/health').catch(()=>null)]);
+  state.health=health||state.health;
+  state.candidate=data.candidate;state.history=data.history;state.savedJobs=data.saved_jobs||[];state.logos=data.logos||{};state.configured=data.gemini_configured;state.model=data.model;state.scoringVersion=Number(data.scoring_version)||1;
   state.history.forEach(r=>state.records.set(r.id,r));
   if(state.candidate&&!state.fetched)state.filters.role=state.candidate.preferred_role;
   setSidebar();
 }
 
+function syncBookmarkUI(id){
+  const saved=isJobSaved(id);
+  const job=findJobById(id);
+  $$('[data-action="bookmark-job"]').forEach(btn=>{
+    if(btn.dataset.id!==id)return;
+    btn.classList.toggle('is-saved',saved);
+    btn.setAttribute('aria-pressed',saved?'true':'false');
+    if(job)btn.setAttribute('aria-label',`${saved?'Remove saved':'Save'} ${job.title} at ${job.company}`);
+    btn.innerHTML=icon(saved?'bookmarkFilled':'bookmark');
+  });
+  const tabChip=$('.jobs-tab[data-tab="saved"] .tab-count-chip');
+  if(tabChip)tabChip.textContent=String(state.savedJobs.length);
+}
+async function toggleBookmark(id){
+  const wasSaved=isJobSaved(id);
+  try{
+    if(wasSaved){
+      await api(`/api/saved-jobs/${encodeURIComponent(id)}`,{method:'DELETE'});
+      state.savedJobs=state.savedJobs.filter(j=>j.id!==id);
+      toast('Removed from saved roles.');
+    }else{
+      const job=findJobById(id);if(!job)return;
+      const saved=await api('/api/saved-jobs',{method:'POST',body:JSON.stringify(job)});
+      state.savedJobs=[saved,...state.savedJobs.filter(j=>j.id!==id)];
+      toast('Role saved.');
+    }
+    if(state.jobsTab==='saved'&&!state.panelJobId){render();}
+    else{syncBookmarkUI(id);}
+  }catch(e){toast(e.message,true);}
+}
 async function discoverJobs(form=null) {
   if(isBusy()||state.uploading)return;
   if(!state.candidate){openUpload();return;}
   if(!state.candidate.confirmed){go('resume');toast('Review and confirm your extracted profile first.');return;}
-  if(form){const data=new FormData(form);state.filters={role:String(data.get('role')).trim(),location:String(data.get('location')).trim(),entry_only:data.has('entry_only')};}
+  if(form){const data=new FormData(form);state.filters={role:String(data.get('role')||'').trim(),location:String(data.get('location')||'').trim(),entry_only:data.has('entry_only')};}
   if(state.filters.role.length<2){toast('Enter a role with at least two characters.',true);return;}
-  state.busy='discover';state.error='';go('jobs');render();
+  if(state.panelJobId)closeJobPanel(false);
+  state.jobsTab='all';state.busy='discover';state.error='';go('jobs');startLoadingSteps();render();
   try {
     const result=await api('/api/jobs/discover',{method:'POST',body:JSON.stringify(state.filters)});
-    state.jobs=result.jobs;state.sources=result.sources;state.fetched=result.fetched_at;state.fetchedCount=result.fetched_count;state.selected=state.jobs[0]?.id||null;
+    state.jobs=result.jobs;state.sources=result.sources;state.fetched=result.fetched_at;state.fetchedCount=result.fetched_count;state.panelJobId=null;
+    saveSearchCache();
     if(result.sources.some(s=>!s.ok))toast('Some boards were unavailable. Available source results are shown.');
-  }catch(e){state.error=e.message;toast(e.message,true);}finally{state.busy=null;render();}
+  }catch(e){state.error=e.message;toast(e.message,true);}finally{stopLoadingSteps();state.busy=null;render();}
 }
 
 async function analyseJob(id, previousId=null) {
   if(isBusy()||state.uploading)return;
-  state.busy='analyse';state.error='';state.receipt=null;render();
+  state.busy='analyse';state.error='';state.receipt=null;startLoadingSteps();render();
   try {
     const params=new URLSearchParams({expected_version:state.candidate?.profile_version||''});
     if(previousId)params.set('reuse_assessment',previousId);
@@ -301,8 +1474,31 @@ document.addEventListener('click',async event=>{
   if(!button){if(event.target.closest('[data-drop]')){const zone=event.target.closest('[data-drop]');zone.dataset.drop==='modal'?$('#resume-file')?.click():openUpload();}return;}
   const action=button.dataset.action;
   if(action==='menu') {const open=$('#sidebar').classList.toggle('open');button.setAttribute('aria-expanded',String(open));updateSidebarAccess();return;}
+  if(action==='welcome-menu'){
+    const drawer=$('#wl-drawer');if(!drawer)return;
+    const opening=drawer.hidden;drawer.hidden=!opening;button.setAttribute('aria-expanded',String(opening));
+    if(opening)drawer.querySelector('a')?.focus();return;
+  }
   if(action==='dismiss-toast'){$('#toast-region').innerHTML='';return;}
-  if(action==='upload'){openUpload();return;}
+  if(action==='copy'){await copyValue(button.dataset.copy||'');return;}
+  if(action==='key-status'){openKeyStatus();return;}
+  if(action==='signin'){
+    const auth=window.CareerLensAuth;if(!auth?.enabled)return;
+    button.disabled=true;const err=$('#auth-error');if(err)err.innerHTML='';
+    try{const user=await auth.signIn(button.dataset.provider||'google');if(user){history.replaceState(null,'',`${location.pathname}${location.search}#overview`);await boot();}}
+    catch(e){if(err)err.innerHTML=`<div class="field-error" role="alert">${esc(e.message)}</div>`;button.disabled=false;}
+    return;
+  }
+  if(action==='signout'){
+    const auth=window.CareerLensAuth;if(!auth?.enabled)return;
+    try{await auth.signOut();}catch{}
+    state.candidate=null;state.history=[];state.jobs=[];state.savedJobs=[];state.records.clear();
+    history.replaceState(null,'',`${location.pathname}${location.search}#welcome`);document.body.classList.remove('auth-locked');render();return;
+  }
+  if(action==='reset-filters'){state.filters.location='';state.filters.entry_only=false;if(state.filters.role.length>=2){await discoverJobs();}else{render();$('#role-search')?.focus();}return;}
+  if(action==='clear-location'){state.filters.location='';const locInput=$('#location-search');if(locInput)locInput.value='';if(state.candidate?.confirmed&&state.filters.role.length>=2){await discoverJobs();}else{render();$('#location-search')?.focus();}return;}
+  if(action==='clear-history-filters'){state.historyQuery='';state.historyStatus='all';render();return;}
+  if(action==='upload'){if(window.CareerLensAuth?.enabled&&!window.CareerLensAuth.user){go('auth');return;}openUpload();return;}
   if(action==='choose-file'){$('#resume-file').click();return;}
   if(action==='remove-file'){state.selectedFile=null;$('#selected-file').innerHTML='';$('#resume-file').value='';return;}
   if(action==='close-modal'){if(!state.uploading){modal.close();$('#modal-content').classList.remove('pdf-content');}return;}
@@ -310,15 +1506,35 @@ document.addEventListener('click',async event=>{
   if(action==='confirm-profile'){
     if(isBusy()||state.uploading)return;
     state.busy='confirm';button.disabled=true;
-    try{await api('/api/profile',{method:'PUT',body:JSON.stringify({profile:state.candidate.profile,preferred_role:state.candidate.preferred_role,confirm:true,expected_version:state.candidate.profile_version})});await refresh();state.busy=null;await discoverJobs();}
+    try{await api('/api/profile',{method:'PUT',body:JSON.stringify({profile:state.candidate.profile,preferred_role:state.candidate.preferred_role,confirm:true,expected_version:state.candidate.profile_version})});state.dirty=false;await refresh();state.busy=null;await discoverJobs();}
     catch(e){toast(e.message,true);}finally{state.busy=null;render();}return;
   }
-  if(action==='find-jobs'){await discoverJobs();return;}
-  if(action==='select-job'){state.selected=button.dataset.id;render();if(window.matchMedia('(max-width:570px)').matches){$('.job-detail')?.scrollIntoView({behavior:window.matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});}return;}
-  if(action==='analyse-job'){await analyseJob(button.dataset.id);return;}
+  if(action==='find-jobs'){state.jobsTab='all';await discoverJobs();return;}
+  if(action==='jobs-tab'){state.jobsTab=button.dataset.tab==='saved'?'saved':'all';render();return;}
+  if(action==='browse-all'){state.jobsTab='all';render();return;}
+  if(action==='select-job'){openJobPanel(button.dataset.id,button.closest('.job-card')||button);return;}
+  if(action==='close-job-panel'){closeJobPanel(true);return;}
+  if(action==='panel-prev'||action==='panel-next'){
+    if(!navigatePanel(action==='panel-prev'?-1:1))return;
+    const btn=action==='panel-prev'?$('#job-panel-prev'):$('#job-panel-next');
+    if(btn&&!btn.disabled)btn.focus({preventScroll:true});
+    else{const other=action==='panel-prev'?$('#job-panel-next'):$('#job-panel-prev');(other&&!other.disabled?other:$('#job-panel .job-panel-close'))?.focus({preventScroll:true});}
+    return;
+  }
+  if(action==='analyse-job'){event.stopPropagation();if(state.panelJobId)closeJobPanel(false);await analyseJob(button.dataset.id);return;}
+  if(action==='share-job'){
+    event.stopPropagation();
+    const job=findJobById(button.dataset.id);
+    if(!job?.url){toast('No public link available for this role.',true);return;}
+    await copyValue(job.url,'Link copied');
+    button.classList.add('is-copied');button.innerHTML=icon('check');
+    setTimeout(()=>{if(document.contains(button)){button.classList.remove('is-copied');button.innerHTML=icon('share');}},1400);
+    return;
+  }
+  if(action==='bookmark-job'){event.stopPropagation();await toggleBookmark(button.dataset.id);return;}
   if(action==='prepare-updated'){await analyseJob(state.record.job.id,state.record.id);return;}
   if(action==='edit-profile'){if(isBusy()||state.uploading){toast('Wait for the current operation to finish.');return;}state.editing=true;go('resume');render();return;}
-  if(action==='cancel-edit'){state.editing=false;render();return;}
+  if(action==='cancel-edit'){state.editing=false;state.dirty=false;render();return;}
   if(action==='preview-original'){previewPDF('/api/resume/original','Your original resume');return;}
   if(action==='preview-original-record'){previewPDF(`/api/history/${state.record.id}/pdf?original=true&inline=true`,'Original resume for this assessment');return;}
   if(action==='preview-pdf'){previewPDF(`/api/history/${state.record.id}/pdf?inline=true`,'Your tailored resume');return;}
@@ -343,7 +1559,7 @@ document.addEventListener('submit',async event=>{
     const data=new FormData();data.append('file',state.selectedFile);data.append('preferred_role',$('#upload-role').value.trim());
     try{
       const result=await api('/api/resume',{method:'POST',body:data});
-      await refresh();state.filters.role=result.preferred_role;state.editing=false;state.jobs=[];state.fetched=null;state.selected=null;state.record=null;
+      await refresh();state.filters.role=result.preferred_role;state.editing=false;state.jobs=[];state.fetched=null;state.panelJobId=null;state.record=null;clearSearchCache();
       state.uploading=false;modal.close();go('resume');toast('Your resume is saved. Review the extracted details and confirm your profile.');
     }catch(e){$('#upload-error').innerHTML=`<div class="field-error" role="alert">${esc(e.message)}</div>`;}
     finally{state.uploading=false;if(modal.open){$$('button,input',form).forEach(el=>el.disabled=false);$('#upload-progress').innerHTML='';}render();}
@@ -358,7 +1574,7 @@ document.addEventListener('submit',async event=>{
     profile.facts=[];let index=1;
     for(const section of sections){for(const text of String(data.get(section)).split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean)){profile.facts.push({id:`f${index++}`,section,text});}}
     const btn=$('button[type="submit"]',form);btn.disabled=true;state.busy='save';
-    try{await api('/api/profile',{method:'PUT',body:JSON.stringify({profile,preferred_role:String(data.get('preferred_role')).trim(),expected_version:state.candidate.profile_version})});await refresh();state.editing=false;state.jobs=[];state.fetched=null;state.selected=null;toast('Profile saved. Review and confirm it before finding jobs.');}
+    try{await api('/api/profile',{method:'PUT',body:JSON.stringify({profile,preferred_role:String(data.get('preferred_role')).trim(),expected_version:state.candidate.profile_version})});state.dirty=false;await refresh();state.editing=false;state.jobs=[];state.fetched=null;state.panelJobId=null;clearSearchCache();toast('Profile saved. Review and confirm it before finding jobs.');}
     catch(e){$('#profile-error').innerHTML=`<div class="field-error" role="alert">${esc(e.message)}</div>`;btn.disabled=false;state.busy=null;return;}
     finally{state.busy=null;}
     render();return;
@@ -374,24 +1590,233 @@ document.addEventListener('submit',async event=>{
   }
 });
 
-document.addEventListener('change',e=>{if(e.target.id==='resume-file')selectFile(e.target.files[0]);});
+document.addEventListener('input',e=>{
+  if(e.target.closest&&e.target.closest('#profile-form')){state.dirty=true;const b=$('#profile-dirty');if(b)b.hidden=false;}
+  if(e.target.id==='history-query'){state.historyQuery=e.target.value;updateHistoryView();}
+});
+document.addEventListener('change',e=>{
+  if(e.target.id==='resume-file')selectFile(e.target.files[0]);
+  if(e.target.id==='history-status'){state.historyStatus=e.target.value;updateHistoryView();}
+  if(e.target.id==='entry-only'&&e.target.form){
+    const data=new FormData(e.target.form);
+    state.filters={role:String(data.get('role')||'').trim(),location:String(data.get('location')||'').trim(),entry_only:data.has('entry_only')};
+    if(state.candidate?.confirmed&&state.fetched&&state.filters.role.length>=2)discoverJobs(e.target.form);
+  }
+});
 document.addEventListener('dragover',e=>{const zone=e.target.closest('[data-drop]');if(zone){e.preventDefault();if(!state.uploading)zone.classList.add('dragover');}});
 document.addEventListener('dragleave',e=>{const zone=e.target.closest('[data-drop]');if(zone&&!zone.contains(e.relatedTarget))zone.classList.remove('dragover');});
 document.addEventListener('drop',e=>{const zone=e.target.closest('[data-drop]');if(!zone)return;e.preventDefault();zone.classList.remove('dragover');if(state.uploading||isBusy())return;const file=e.dataTransfer.files[0];if(zone.dataset.drop==='modal')selectFile(file);else openUpload(file);});
+document.addEventListener('click',e=>{
+  const wlBtn=e.target.closest('[data-wl-action]');
+  if(wlBtn){
+    const act=wlBtn.dataset.wlAction;
+    if(act==='mac-share'){
+      e.stopPropagation();
+      wlBtn.classList.add('is-copied');wlBtn.innerHTML=icon('check');
+      toast('Link copied');
+      setTimeout(()=>{if(document.contains(wlBtn)){wlBtn.classList.remove('is-copied');wlBtn.innerHTML=icon('share');}},1200);
+      return;
+    }
+    if(act==='mac-bookmark'){
+      e.stopPropagation();
+      const id=wlBtn.dataset.id;
+      if(wlState.macSaved.has(id))wlState.macSaved.delete(id);else wlState.macSaved.add(id);
+      const grid=$('#wl-mac-grid');if(grid)grid.innerHTML=wlFilteredMacJobs().map(wlMockCardHTML).join('');
+      const cnt=$('#wl-mac-saved-count');if(cnt)cnt.textContent=String(wlState.macSaved.size);
+      const total=$('#wl-mac-count');if(total)total.textContent=`${wlFilteredMacJobs().length} relevant roles · click any card`;
+      const mzBox=$('#wl-mz-cards');if(mzBox)mzBox.innerHTML=renderWelcomeMacZoomCards();
+      const mzCnt=$('#wl-mz-saved-count');if(mzCnt)mzCnt.textContent=String(wlState.macSaved.size);
+      const mzTotal=$('#wl-mz-count');if(mzTotal)mzTotal.textContent=renderWelcomeMacZoomCount();
+      return;
+    }
+    if(act==='mz-tab'){
+      wlState.mzTab=wlBtn.dataset.tab==='saved'?'saved':'all';
+      $$('[data-wl-action="mz-tab"]',main).forEach(b=>b.classList.toggle('active',b===wlBtn));
+      const mzBox=$('#wl-mz-cards');if(mzBox)mzBox.innerHTML=renderWelcomeMacZoomCards();
+      const mzTotal=$('#wl-mz-count');if(mzTotal)mzTotal.textContent=renderWelcomeMacZoomCount();
+      return;
+    }
+    if(act==='mac-card'){
+      wlState.macOpenId=wlBtn.dataset.id;
+      const p=$('#wl-mac-panel');if(p){p.innerHTML=wlMacPanelHTML();p.classList.add('is-open');}
+      return;
+    }
+    if(act==='mac-panel-close'){
+      wlState.macOpenId=null;
+      const p=$('#wl-mac-panel');if(p)p.classList.remove('is-open');
+      return;
+    }
+    if(act==='mac-tab'){
+      wlState.macTab=wlBtn.dataset.tab==='saved'?'saved':'all';
+      $$('[data-wl-action="mac-tab"]',main).forEach(b=>b.classList.toggle('active',b===wlBtn));
+      const list=wlFilteredMacJobs();
+      const grid=$('#wl-mac-grid');if(grid)grid.innerHTML=list.map(wlMockCardHTML).join('');
+      const total=$('#wl-mac-count');if(total)total.textContent=`${list.length} relevant roles · click any card`;
+      return;
+    }
+    if(act==='mac-early'){
+      wlState.macEarly=!wlState.macEarly;
+      wlBtn.setAttribute('aria-pressed',String(wlState.macEarly));
+      wlBtn.classList.toggle('is-on',wlState.macEarly);
+      const list=wlFilteredMacJobs();
+      const grid=$('#wl-mac-grid');if(grid)grid.innerHTML=list.map(wlMockCardHTML).join('');
+      const total=$('#wl-mac-count');if(total)total.textContent=`${list.length} relevant roles · click any card`;
+      return;
+    }
+    if(act==='mb-toggle'){
+      wlState.mbOpen=!wlState.mbOpen;
+      wlBtn.classList.toggle('is-open',wlState.mbOpen);
+      wlBtn.setAttribute('aria-expanded',String(wlState.mbOpen));
+      $('#wl-mb-popover')?.classList.toggle('is-open',wlState.mbOpen);
+      return;
+    }
+    if(act==='mb-filter'){
+      const key=wlBtn.dataset.key;
+      if(key&&key in wlState){
+        wlState[key]=!wlState[key];
+        wlBtn.classList.toggle('is-on',wlState[key]);
+        wlBtn.setAttribute('aria-pressed',String(wlState[key]));
+        const box=$('#wl-mz-cards');if(box)box.innerHTML=renderWelcomeMacZoomCards();
+        const cnt=$('#wl-mz-count');if(cnt)cnt.textContent=renderWelcomeMacZoomCount();
+      }
+      return;
+    }
+    if(act==='scan-pdf'){
+      const box=$('#wl-pdf-box');
+      if(box){box.classList.remove('is-scanning');void box.offsetWidth;box.classList.add('is-scanning');}
+      return;
+    }
+    if(act==='board-filter'){
+      wlState.boardFilter=wlBtn.dataset.filter||'all';
+      $$('[data-wl-action="board-filter"]',main).forEach(b=>b.classList.toggle('is-active',b===wlBtn));
+      const rows=$('#wl-board-rows');if(rows)rows.innerHTML=renderWelcomeBoardRows();
+      return;
+    }
+    if(act==='cmd-select'||act==='cmd-cycle'){
+      wlState.cmdIdx=act==='cmd-cycle'?(wlState.cmdIdx+1)%3:Number(wlBtn.dataset.idx)||0;
+      $$('[data-wl-action="cmd-select"]',main).forEach((r,i)=>{
+        const on=i===wlState.cmdIdx;r.classList.toggle('is-active',on);
+        const k=r.querySelector('span:last-child');if(k){k.className=on?'wl-mono-rasp':'wl-mono-muted';}
+      });
+      if(act==='cmd-cycle'){wlBtn.classList.add('is-pressed');setTimeout(()=>wlBtn.classList.remove('is-pressed'),140);}
+      return;
+    }
+    if(act==='diff-tab'){
+      wlState.diffTab=wlBtn.dataset.tab||'experience';
+      $$('[data-wl-action="diff-tab"]',main).forEach(b=>b.classList.toggle('is-active',b===wlBtn));
+      const pane=$('#wl-diff-pane');if(pane)pane.innerHTML=renderWelcomeDiffContent();
+      const cov=$('#wl-diff-cov');if(cov)cov.textContent=`${(WL_DIFFS[wlState.diffTab]||WL_DIFFS.experience).cov} COVERAGE`;
+      return;
+    }
+    if(act==='diff-choice'){
+      wlState.diffChoice=wlBtn.dataset.choice==='original'?'original':'rewrite';
+      const pane=$('#wl-diff-pane');if(pane)pane.innerHTML=renderWelcomeDiffContent();
+      return;
+    }
+    if(act==='shortlist-pick'){
+      wlState.shortlistIdx=Number(wlBtn.dataset.idx)||0;
+      $$('[data-wl-action="shortlist-pick"]',main).forEach(b=>b.classList.toggle('is-active',b===wlBtn));
+      const c=$('#wl-shortlist-center');if(c)c.innerHTML=renderWelcomeShortlistCenter();
+      return;
+    }
+    if(act==='faq-toggle'){
+      const item=wlBtn.closest('.wl-faq-item');
+      const open=item.classList.toggle('is-open');
+      wlBtn.setAttribute('aria-expanded',String(open));
+      return;
+    }
+    if(act==='badge-pop'||act==='sketch-pop'){
+      wlBtn.classList.remove('is-popped');void wlBtn.offsetWidth;wlBtn.classList.add('is-popped');
+    }
+  }
+  const link=e.target.closest('[data-wl-scroll]');if(!link)return;
+  e.preventDefault();
+  const drawer=$('#wl-drawer');
+  if(drawer&&!drawer.hidden){drawer.hidden=true;$('.wl-menu-btn')?.setAttribute('aria-expanded','false');}
+  const target=document.getElementById(link.dataset.wlScroll);
+  if(!target)return;
+  target.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});
+});
 document.addEventListener('keydown',e=>{
+  const panelLayer=$('#job-panel-layer');
+  if(panelLayer&&!panelLayer.hidden){
+    if(e.key==='Escape'){e.preventDefault();closeJobPanel(true);return;}
+    if(e.key==='ArrowLeft'){e.preventDefault();navigatePanel(-1);return;}
+    if(e.key==='ArrowRight'){e.preventDefault();navigatePanel(1);return;}
+    if(e.key==='Tab'){
+      const items=panelFocusables();if(!items.length){e.preventDefault();return;}
+      const first=items[0],last=items[items.length-1],active=document.activeElement;
+      if(e.shiftKey&&(active===first||!panelLayer.contains(active))){e.preventDefault();last.focus();}
+      else if(!e.shiftKey&&(active===last||!panelLayer.contains(active))){e.preventDefault();first.focus();}
+      return;
+    }
+    return;
+  }
+  const wlDrawer=$('#wl-drawer');
+  if(e.key==='Escape'&&wlDrawer&&!wlDrawer.hidden){wlDrawer.hidden=true;$('.wl-menu-btn')?.setAttribute('aria-expanded','false');$('.wl-menu-btn')?.focus();return;}
+  const card=e.target.closest&&e.target.closest('.job-card');
+  if(card&&e.target===card&&(e.key==='Enter'||e.key===' ')){e.preventDefault();openJobPanel(card.dataset.id,card);return;}
+  const wlCard=e.target.closest&&e.target.closest('.wl-mock-card');
+  if(wlCard&&e.target===wlCard&&(e.key==='Enter'||e.key===' ')){e.preventDefault();wlCard.click();return;}
   if(e.key==='Escape'&&$('#sidebar').classList.contains('open')){$('#sidebar').classList.remove('open');$('.mobile-menu').setAttribute('aria-expanded','false');updateSidebarAccess();$('.mobile-menu').focus();}
 
   const zone=e.target.closest('[data-drop]');if(zone&&e.target===zone&&['Enter',' '].includes(e.key)){e.preventDefault();zone.dataset.drop==='modal'?$('#resume-file').click():openUpload();}
   const tab=e.target.closest('[role="tab"]');if(tab&&['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const tabs=$$('[role="tab"]'),i=tabs.indexOf(tab);let next=e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;state.tab=tabs[next].dataset.tab;render();$(`#tab-${state.tab}`).focus();}
 });
 $('.skip-link').addEventListener('click',e=>{e.preventDefault();main.focus();});
-document.addEventListener('click',e=>{if($('#sidebar').classList.contains('open')&&!e.target.closest('.sidebar')&&!e.target.closest('.mobile-menu')){$('#sidebar').classList.remove('open');$('.mobile-menu').setAttribute('aria-expanded','false');updateSidebarAccess();}});
+document.addEventListener('click',e=>{
+  if($('#sidebar').classList.contains('open')&&!e.target.closest('.sidebar')&&!e.target.closest('.mobile-menu')){$('#sidebar').classList.remove('open');$('.mobile-menu').setAttribute('aria-expanded','false');updateSidebarAccess();}
+  const wlDrawer=$('#wl-drawer');
+  if(wlDrawer&&!wlDrawer.hidden&&!e.target.closest('#wl-drawer')&&!e.target.closest('[data-action="welcome-menu"]')){wlDrawer.hidden=true;$('.wl-menu-btn')?.setAttribute('aria-expanded','false');}
+});
 modal.addEventListener('cancel',e=>{if(state.uploading)e.preventDefault();});
 modal.addEventListener('close',()=>{previewModule?.closePreview();$('#modal-content').classList.remove('pdf-content');});
 window.addEventListener('hashchange',async()=>{
   $('#sidebar').classList.remove('open');$('.mobile-menu').setAttribute('aria-expanded','false');updateSidebarAccess();
+  const auth=window.CareerLensAuth,route=currentRoute();
+  if(!auth?.enabled&&route==='auth'){history.replaceState(null,'',`${location.pathname}${location.search}#overview`);render();return;}
+  if(auth?.enabled)await auth.ready;
+  if(auth?.enabled&&!auth.user){
+    if(route==='welcome'){document.body.classList.remove('auth-locked');render();window.scrollTo(0,0);return;}
+    if(route!=='auth'){history.replaceState(null,'',`${location.pathname}${location.search}#auth`);}
+    showAuthGate();return;
+  }
+  if(auth?.enabled&&route==='auth'){history.replaceState(null,'',`${location.pathname}${location.search}#overview`);await boot();return;}
   if(currentRoute()==='assessment'){const id=location.hash.split('/')[1];if(id&&state.record?.id!==id){await openRecord(id);return;}}
+  if(currentRoute()==='jobs'){
+    const jobId=currentJobHashId();
+    if(jobId){
+      if(state.panelJobId===jobId&&!$('#job-panel-layer')?.hidden)return;
+      if(!$('.jobs-hero',main))render();
+      openJobPanel(jobId,null,false);
+      return;
+    }
+    if(state.panelJobId){closeJobPanel(true,false);return;}
+  }
   render();window.scrollTo(0,0);
 });
 
-(async()=>{try{await refresh();if(currentRoute()==='assessment'){const id=location.hash.split('/')[1];state.record=state.records.get(id)||null;}render();}catch(e){main.innerHTML=empty('info','Your workspace is taking a moment.',e.message);$('#connection').textContent='Server unavailable';}})();
+async function boot(){
+  if(!window.CareerLensAuthInitialized){
+    await new Promise(resolve=>window.addEventListener('careerlensauthready',resolve,{once:true}));
+  }
+  const auth=window.CareerLensAuth;
+  if(!location.hash){history.replaceState(null,'',`${location.pathname}${location.search}#welcome`);}
+  if(auth?.enabled){
+    const user=auth.user||await auth.ready;
+    if(!user){
+      if(currentRoute()==='auth')showAuthGate();
+      else if(currentRoute()==='welcome'){document.body.classList.remove('auth-locked');render();}
+      else{history.replaceState(null,'',`${location.pathname}${location.search}#welcome`);document.body.classList.remove('auth-locked');render();}
+      return;
+    }
+    if(currentRoute()==='auth')history.replaceState(null,'',`${location.pathname}${location.search}#overview`);
+  } else if(currentRoute()==='auth') history.replaceState(null,'',`${location.pathname}${location.search}#overview`);
+  document.body.classList.remove('auth-locked');
+  await refresh();
+  if(state.candidate?.confirmed)loadSearchCache();
+  if(currentRoute()==='assessment'){const id=location.hash.split('/')[1];state.record=state.records.get(id)||null;}
+  render();
+  if(currentRoute()==='jobs'){const jobId=currentJobHashId();if(jobId)openJobPanel(jobId,null,false);}
+}
+(async()=>{try{await boot();}catch(e){main.innerHTML=empty('info','Your workspace is taking a moment.',e.message);$('#connection').textContent='Server unavailable';}})();

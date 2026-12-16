@@ -21,9 +21,11 @@ Edit `.env` locally:
 
 ```dotenv
 GEMINI_API_KEY=your_key_here
-GEMINI_MODEL=gemini-2.5-flash
+GEMINI_MODEL=gemini-3.1-flash-lite
 GREENHOUSE_BOARDS=stripe,cloudflare
 LEVER_BOARDS=spotify
+ASHBY_BOARDS=ramp
+WORKABLE_BOARDS=hsi-1
 DATA_DIR=./data
 ```
 
@@ -43,16 +45,20 @@ Open **http://127.0.0.1:8000**. API documentation is at **http://127.0.0.1:8000/
 2. Gemini processes the PDF natively, including scanned documents, and saves a structured profile. Review or edit it in **My resume**, then use **Confirm profile & find jobs**. Edits require confirmation again.
 3. **Find jobs** fetches published listings from the configured company boards. Search by role, optionally filter by location or early-career titles, and inspect a listing in the split view.
 4. **Analyse & enhance** extracts evidenced requirements, tailors the saved facts, independently verifies proposed rewrites, generates a PDF, and saves a new job-specific record. This can take a minute or two.
-5. Inspect **Role analysis**, **Resume comparison**, **Skill coverage**, and both actual PDF previews. Download the tailored version.
+5. Inspect **Role analysis**, **Resume comparison**, **Skill coverage**, and both actual PDF previews. Download the tailored PDF, or export it as Word (.docx) or plain text (.txt). Open the original employer posting from a job card, the job detail view, the role workspace, or the history table.
 6. In **Review application**, answer the local review questions and optionally run a **simulated submission**. The local test receiver stores the answers and a receipt. **No employer receives this test.** Use the employer's original link to apply manually.
-7. Reopen any saved assessment from **Application history**. Older profiles, job descriptions, assessments, answers, and PDFs remain associated with their own records, including after restarting the server or replacing the main resume.
+7. Reopen any saved assessment from **Application history**. Filter saved work by role, company, location, or status. Older profiles, job descriptions, assessments, answers, and PDFs remain associated with their own records, including after restarting the server or replacing the main resume.
+
+Small workspace helpers: the header shows whether the Gemini key is ready (click it for key count, model, and setup steps). In **My resume**, use the copy buttons for email, phone, and links, and check the saved/unsaved status while editing the profile.
 
 ## Configure real public sources
 
-There are two adapters, with no scraping service or extra API keys:
+There are four adapters, with no scraping service or extra API keys:
 
 - Greenhouse: `GET https://boards-api.greenhouse.io/v1/boards/{board}/jobs?content=true`
 - Lever: `GET https://api.lever.co/v0/postings/{board}?mode=json`
+- Ashby: `GET https://api.ashbyhq.com/posting-api/job-board/{board}`
+- Workable: `GET https://apply.workable.com/api/v1/widget/accounts/{board}?details=true`
 
 Use **board identifiers**, not full URLs. Comma-separated values add companies; an empty value disables that provider. For example, `GREENHOUSE_BOARDS=stripe` and `LEVER_BOARDS=` fetch only Stripe's Greenhouse board. Board ownership and identifiers can change. A source's status and live listing count appear beside the results; unavailable boards never turn into invented listings.
 
@@ -84,6 +90,25 @@ Older saved assessments show coverage recalculated with the current checker, alo
 
 PDF text extractability, contact retention, detected section reading order, and full fact retention are reported **separately** from skill coverage. Page breaks or unusual source layout can trigger a review flag. Always inspect the visual previews for clipping or unusual ordering. This is **not an official employer ATS score**, a hiring prediction, or a shortlisting guarantee.
 
+## Google and GitHub sign-in with Firebase (optional)
+
+The app runs open by default. To require sign-in, connect a Firebase project:
+
+1. Open [console.firebase.google.com](https://console.firebase.google.com) and create a project (or pick one you own).
+2. In **Build > Authentication > Sign-in method**, enable **Google** and save. To also allow GitHub, enable **GitHub**. Create a GitHub OAuth App at [github.com/settings/developers](https://github.com/settings/developers) and use the callback URL that Firebase shows on the GitHub provider page (`https://<project-id>.firebaseapp.com/__/auth/handler`). Paste the GitHub Client ID and Client secret into Firebase.
+3. In **Project settings > Your apps**, add a **Web** app. Copy the four config values.
+4. In **Authentication > Settings > Authorized domains**, make sure `127.0.0.1` (or `localhost`) is listed. Firebase adds `localhost` by default; add `127.0.0.1` if you open the app at that address.
+5. Add the values to `.env` and restart the server:
+
+```dotenv
+FIREBASE_API_KEY=...
+FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
+FIREBASE_PROJECT_ID=your-project
+FIREBASE_APP_ID=1:...:web:...
+```
+
+When these values are set, the app shows a **Continue with Google** screen. To also show **Continue with GitHub**, set `FIREBASE_GITHUB_ENABLED=true` in `.env` after you enable GitHub in Firebase. The browser gets a Firebase ID token, and the local server checks that token on every `/api/` request. `/api/health` and `/api/auth/config` stay public. When the values are blank, the app works as before with no sign-in. The Firebase JavaScript SDK is bundled locally under `app/static/vendor/firebase/`; no CDN is used. Sign-in only controls access to the local workspace. Data stays in the same local SQLite database and `data/` folder.
+
 ## Project layout
 
 ```text
@@ -97,9 +122,12 @@ app/
     scoring.py             Deterministic skill coverage and readability checks
     pdf.py                 Portable, text-extractable ReportLab PDFs
     store.py               SQLite persistence and immutable assessment snapshots
+    export.py             Plain text and minimal Word (.docx) resume export
   sources/
     greenhouse.py          Greenhouse public Job Board adapter
     lever.py               Lever public Postings adapter
+    ashby.py               Ashby public Job Board adapter
+    workable.py            Workable public widget adapter
   static/
     index.html             Semantic application shell
     styles.css             Responsive design tokens and styles

@@ -49,39 +49,40 @@ def register_fonts():
 def create_pdf(profile, path, section_order=None):
     profile = clean_profile(profile)
     register_fonts()
-    ink, muted, accent = colors.HexColor('#182433'), colors.HexColor('#536071'), colors.HexColor('#3056A0')
-    body = ParagraphStyle('body', fontName='ResumeSans', fontSize=10.2, leading=15.3, textColor=ink,
-                          spaceAfter=8, splitLongWords=True)
-    heading = ParagraphStyle('heading', fontName='ResumeSans-Bold', fontSize=10, leading=15,
-                             textColor=accent, spaceBefore=13, spaceAfter=6, keepWithNext=True)
-    name = ParagraphStyle('name', parent=body, fontName='ResumeSans-Bold', fontSize=22, leading=29,
-                          alignment=TA_CENTER, spaceAfter=6)
-    contact = ParagraphStyle('contact', parent=body, fontSize=9, leading=13, textColor=muted,
-                             alignment=TA_CENTER, spaceAfter=4)
-    entry_heading = ParagraphStyle('entry', parent=body, fontName='ResumeSans-Bold', spaceBefore=5,
-                                   spaceAfter=4, keepWithNext=True)
-    bullet = ParagraphStyle('bullet', parent=body, leftIndent=12, bulletIndent=1,
-                            bulletFontName='ResumeSans', bulletFontSize=9, spaceAfter=5)
-    doc = SimpleDocTemplate(str(path), pagesize=A4, rightMargin=47, leftMargin=47, topMargin=40,
-                            bottomMargin=43, title=f'{profile.name or "Candidate"} - Resume', author=profile.name)
+    ink, muted, accent = colors.HexColor('#0B1519'), colors.HexColor('#5F5E5B'), colors.HexColor('#9C2556')
+    rule_color = colors.HexColor('#DDDAD4')
+    body = ParagraphStyle('body', fontName='ResumeSans', fontSize=9.8, leading=14.2, textColor=ink,
+                          spaceAfter=5, splitLongWords=True)
+    heading = ParagraphStyle('heading', fontName='ResumeSans-Bold', fontSize=9.5, leading=13,
+                             textColor=accent, spaceBefore=11, spaceAfter=3, keepWithNext=True)
+    name = ParagraphStyle('name', parent=body, fontName='ResumeSans-Bold', fontSize=20, leading=25,
+                          alignment=TA_CENTER, spaceAfter=3)
+    contact = ParagraphStyle('contact', parent=body, fontSize=8.8, leading=12.5, textColor=muted,
+                             alignment=TA_CENTER, spaceAfter=2)
+    entry_heading = ParagraphStyle('entry', parent=body, fontName='ResumeSans-Bold', fontSize=10, leading=14,
+                                   spaceBefore=5, spaceAfter=2.5, keepWithNext=True)
+    bullet = ParagraphStyle('bullet', parent=body, leftIndent=11, bulletIndent=2,
+                            bulletFontName='ResumeSans', bulletFontSize=8.8, spaceAfter=3.5)
+    doc = SimpleDocTemplate(str(path), pagesize=A4, rightMargin=42, leftMargin=42, topMargin=36,
+                            bottomMargin=38, title=f'{profile.name or "Candidate"} - Resume', author=profile.name)
     safe = lambda text: escape(text).replace('\n', '<br/>')
+    add_section = lambda label: [Paragraph(label, heading),
+                                 HRFlowable(width='100%', thickness=0.5, color=rule_color, spaceAfter=5)]
     flow = []
     if profile.name:
         flow.append(Paragraph(safe(profile.name), name))
-    contacts = [v for v in [profile.email, profile.phone, profile.location] if v]
+    contacts = [v for v in [profile.email, profile.phone, profile.location] if v] + list(profile.links)
     if contacts:
-        flow.append(Paragraph(safe(' | '.join(contacts)), contact))
-    for link in profile.links:
-        flow.append(Paragraph(safe(link), contact))
-    flow += [Spacer(1, 10), HRFlowable(width='100%', thickness=0.7, color=colors.HexColor('#CBD3DE'))]
+        flow.append(Paragraph(safe('  ·  '.join(contacts)), contact))
+    flow += [Spacer(1, 6), HRFlowable(width='100%', thickness=0.75, color=ink, spaceAfter=4)]
     order = list(dict.fromkeys((section_order or SECTION_ORDER) + SECTION_ORDER))
     # Skills stay factual; no keyword stuffing from the job description.
     if profile.skills:
-        flow += [Paragraph('SKILLS', heading), Paragraph(safe(' | '.join(profile.skills)), body)]
+        flow += [*add_section('SKILLS'), Paragraph(safe('  ·  '.join(profile.skills)), body)]
     for section in order:
         facts = [f for f in profile.facts if f.section == section]
         if facts:
-            flow.append(Paragraph(section.upper(), heading))
+            flow.extend(add_section(section.upper()))
             for entry in grouped_entries(facts):
                 if entry['heading']:
                     flow.append(Paragraph(safe(entry['heading']), entry_heading))

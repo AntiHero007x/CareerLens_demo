@@ -7,7 +7,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -17,9 +17,11 @@ from app.models import Profile, ProfileUpdate, Job, Analysis, DiscoverRequest, A
 from app.services.gemini import Gemini, AIError
 from app.services.store import Store, now
 from app.services.pdf import read_pdf, create_pdf, PDFError
+from app.services.export import resume_text, resume_docx
 from app.services.scoring import SCORING_VERSION, coverage, profile_text, readability
 from app.services.discovery import discover
 from app.services.content import clean_profile
+from app.sources import available_logos, logo_url
 
 MAX_UPLOAD = 10 * 1024 * 1024
 
@@ -34,6 +36,13 @@ def create_app(settings=None, ai=None):
     app.state.gemini = gemini
     app.state.ai_lock = asyncio.Lock()
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=['localhost', '127.0.0.1', '[::1]', 'testserver'])
+    firebase_enabled = bool(settings.firebase_project_id and settings.firebase_api_key and settings.firebase_auth_domain)
+    public_api = {'/api/health', '/api/auth/config'}
+
+    def verify_firebase_token(token):
+        from google.auth.transport.requests import Request as GoogleRequest
+        from google.oauth2 import id_token
+        return id_token.verify_firebase_token(token, GoogleRequest(), audience=settings.firebase_project_id)
 
     @app.middleware('http')
     async def local_security(request: Request, call_next):
@@ -41,11 +50,29 @@ def create_app(settings=None, ai=None):
             origin = request.headers.get('origin')
             if origin and origin != str(request.base_url).rstrip('/'):
                 return JSONResponse({'detail': 'Cross-origin writes are disabled for this local application.'}, status_code=403)
+        if firebase_enabled and request.url.path.startswith('/api/') and request.url.path not in public_api:
+            header = request.headers.get('authorization', '')
+            token = header[7:].strip() if header.lower().startswith('bearer ') else ''
+            if not token:
+                return JSONResponse({'detail': 'Sign in with Google to continue.'}, status_code=401)
+            try:
+                claims = await run_in_threadpool(verify_firebase_token, token)
+            except Exception:
+                return JSONResponse({'detail': 'Your sign-in expired or is not valid. Sign in again.'}, status_code=401)
+            request.state.user = {'uid': claims.get('user_id') or claims.get('sub', ''),
+                                  'email': claims.get('email', ''), 'name': claims.get('name', '')}
         response = await call_next(request)
         response.headers['X-Content-Type-Options'] = 'nosniff'
         response.headers['Referrer-Policy'] = 'no-referrer'
         response.headers['X-Frame-Options'] = 'SAMEORIGIN'
-        response.headers['Content-Security-Policy'] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"
+        csp = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"
+        if firebase_enabled:
+            csp = ("default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self'; "
+                   "img-src 'self' data: https://lh3.googleusercontent.com; "
+                   "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com; "
+                   "frame-src 'self' https://accounts.google.com https://*.firebaseapp.com https://*.web.app; "
+                   "object-src 'none'; base-uri 'none'; form-action 'self'")
+        response.headers['Content-Security-Policy'] = csp
         if request.url.path.startswith('/api/'):
             response.headers['Cache-Control'] = 'no-store'
         return response
@@ -97,18 +124,30 @@ def create_app(settings=None, ai=None):
 
     @app.get('/api/health')
     def health():
-        return {'status': 'ok', 'gemini_configured': bool(settings.gemini_api_key), 'model': settings.gemini_model}
+        return {'status': 'ok', 'gemini_configured': bool(settings.gemini_keys()), 'key_count': len(settings.gemini_keys()), 'model': settings.gemini_model}
+
+    @app.get('/api/auth/config')
+    def auth_config():
+        return {'enabled': firebase_enabled, 'apiKey': settings.firebase_api_key if firebase_enabled else '',
+                'authDomain': settings.firebase_auth_domain if firebase_enabled else '',
+                'projectId': settings.firebase_project_id if firebase_enabled else '',
+                'appId': settings.firebase_app_id if firebase_enabled else '',
+                'github': bool(firebase_enabled and settings.firebase_github_enabled)}
 
     @app.get('/api/state')
-    def state():
+    def state(request: Request):
         candidate = store.candidate()
         history = store.history()
         return {'candidate': {'profile': clean_profile(Profile.model_validate(candidate['profile'])).model_dump(), 'preferred_role': candidate['preferred_role'],
                               'confirmed': candidate['confirmed'], 'profile_version': candidate['profile_version'],
                               'updated_at': candidate['updated_at'], 'has_original': Path(candidate['upload_path']).is_file()} if candidate else None,
                 'history': [public_record(r) for r in history],
-                'gemini_configured': bool(settings.gemini_api_key), 'model': settings.gemini_model,
-                'sources': {'greenhouse': settings.greenhouse_boards, 'lever': settings.lever_boards},
+                'saved_jobs': [{**j, 'logo_url': logo_url(j.get('company', ''), j.get('board'))} for j in store.saved_jobs()],
+                'logos': available_logos(),
+                'gemini_configured': bool(settings.gemini_keys()), 'model': settings.gemini_model,
+                'sources': {'greenhouse': settings.greenhouse_boards, 'lever': settings.lever_boards,
+                            'ashby': settings.ashby_boards, 'workable': settings.workable_boards},
+                'auth': {'enabled': firebase_enabled, 'user': getattr(request.state, 'user', None)},
                 'scoring_version': SCORING_VERSION}
 
     @app.post('/api/resume')
@@ -163,7 +202,7 @@ def create_app(settings=None, ai=None):
             if latest['profile_version'] != candidate['profile_version']:
                 raise HTTPException(409, 'Your profile changed during discovery. Find jobs again.')
             store.save_jobs(result['jobs'])
-        return {**result, 'jobs': [{**j.model_dump(), 'job_version': job_version(j.model_dump())} for j in result['jobs']], 'fetched_at': now()}
+        return {**result, 'jobs': [{**j.model_dump(), 'job_version': job_version(j.model_dump()), 'logo_url': logo_url(j.company, j.board)} for j in result['jobs']], 'fetched_at': now()}
 
     @app.post('/api/jobs/{job_id}/analyse')
     async def analyse_job(job_id: str, reuse_assessment: str | None = None,
@@ -172,7 +211,7 @@ def create_app(settings=None, ai=None):
         previous = assessment_required(reuse_assessment) if reuse_assessment else None
         if previous and previous['job']['id'] != job_id:
             raise HTTPException(400, 'The saved assessment belongs to a different job.')
-        raw = previous['job'] if previous else store.job(job_id)
+        raw = previous['job'] if previous else (store.job(job_id) or store.saved_job(job_id))
         if not raw:
             raise HTTPException(404, 'Find this job again before analysing it.')
         if expected_job and expected_job != job_version(raw):
@@ -243,12 +282,42 @@ def create_app(settings=None, ai=None):
         return FileResponse(path, media_type='application/pdf', filename=f'careerlens-{label}-{record_id[:8]}.pdf',
                             content_disposition_type='inline' if inline else 'attachment')
 
+    @app.get('/api/history/{record_id}/export')
+    def export_resume(record_id: str, format: str = 'txt'):
+        record = assessment_required(record_id)
+        profile = Profile.model_validate(record['tailored_profile'])
+        order = record.get('section_order')
+        stem = 'careerlens-tailored-' + record_id[:8]
+        if format == 'txt':
+            return Response(resume_text(profile, order), media_type='text/plain; charset=utf-8',
+                            headers={'Content-Disposition': f'attachment; filename="{stem}.txt"'})
+        if format == 'docx':
+            return Response(resume_docx(profile, order),
+                            media_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                            headers={'Content-Disposition': f'attachment; filename="{stem}.docx"'})
+        raise HTTPException(400, 'Choose txt or docx for the export format.')
+
     @app.post('/api/test-receiver/{record_id}')
     def simulate(record_id: str, answers: ApplicationAnswers):
         record = assessment_required(record_id)
         if not Path(record['tailored_path']).is_file():
             raise HTTPException(409, 'The attached PDF is missing. Prepare another resume first.')
         return store.save_simulation(uuid4().hex, record_id, answers.model_dump())
+
+    @app.get('/api/saved-jobs')
+    def list_saved_jobs():
+        return [{**j, 'logo_url': logo_url(j.get('company', ''), j.get('board'))} for j in store.saved_jobs()]
+
+    @app.post('/api/saved-jobs')
+    def save_job_endpoint(job: Job):
+        saved = store.save_saved_job(job)
+        return {**saved, 'logo_url': logo_url(saved.get('company', ''), saved.get('board'))}
+
+    @app.delete('/api/saved-jobs/{job_id:path}')
+    def delete_saved_job_endpoint(job_id: str):
+        if not store.delete_saved_job(job_id):
+            raise HTTPException(404, 'Saved job not found.')
+        return {'deleted': True, 'id': job_id}
 
     app.mount('/static', StaticFiles(directory=ROOT / 'app' / 'static'), name='static')
 
