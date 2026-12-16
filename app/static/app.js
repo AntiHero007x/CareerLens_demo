@@ -28,6 +28,9 @@ const paths = {
   eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
   send:'<path d="m22 2-7 20-4-9-9-4 20-7ZM22 2 11 13"/>',
   copy:'<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+  share:'<path d="M12 3v12m-4-8 4-4 4 4M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
+  bookmark:'<path d="M6 4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17l-6-3.5L6 21Z"/>',
+  bookmarkFilled:'<path d="M6 4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v17l-6-3.5L6 21Z" fill="currentColor"/>',
 };
 const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.file}</svg>`;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -47,7 +50,7 @@ const companyTone = company => {let h=0;for(const ch of String(company||'').trim
 const companyMark = company => `<span class="company-mark tone-${companyTone(company)}" aria-hidden="true">${esc((String(company||'').trim()[0]||'?').toUpperCase())}</span>`;
 const locationType = job => /\bremote\b/i.test(job.location||'')?'Remote':'';
 let panelTrigger=null;
-const state = {candidate:null,history:[],jobs:[],sources:[],fetched:null,fetchedCount:0,panelJobId:null,record:null,
+const state = {candidate:null,history:[],jobs:[],savedJobs:[],jobsTab:'all',sources:[],fetched:null,fetchedCount:0,panelJobId:null,record:null,
   tab:'analysis',editing:false,busy:null,error:'',selectedFile:null,uploading:false,configured:false,model:'',scoringVersion:1,
   filters:{role:'Software Developer Intern',location:'',entry_only:false},records:new Map(),receipt:null,
   health:null,dirty:false,loadingStep:0,loadingTimer:null,historyQuery:'',historyStatus:'all'};
@@ -298,9 +301,34 @@ function renderOverview() {
   <section class="insight-panel"><h3>What goes into a match?</h3><p>Published job requirements are compared with evidence in your resume. Coverage measures explicit required skills; it is not an employer ATS score.</p><div class="insight-row">${icon('shield')}<div><h4>Your facts stay the source.</h4><p>Review every change before using a generated resume.</p></div></div></section></aside></div>`;
 }
 
-function jobsResultsHeader(){
-  const sources=state.sources.length?`<details class="sources-collapse"><summary class="sources-toggle">${icon('layers')}Sources <span class="sources-count">${state.sources.length}</span>${icon('arrow')}</summary><div class="source-status">${state.sources.map(s=>`<span class="source-item ${s.ok?'':'failed'}" title="${esc(s.message)}"><span class="live-dot"></span>${esc(s.board)} · ${s.ok?`${s.count} live roles`:'unavailable'}</span>`).join('')}</div></details>`:'';
-  return `<div class="results-header"><div class="results-toolbar"><strong>${state.jobs.length} relevant ${state.jobs.length===1?'role':'roles'}</strong><small>${state.fetchedCount} listings checked · Fetched ${timeAgo(state.fetched)}</small></div>${sources}</div>`;
+function jobsHero(){
+  return `<header class="jobs-hero"><span class="jobs-eyebrow">OPPORTUNITIES</span><h1 class="jobs-title">Find your next <em class="display-serif">role.</em></h1></header>`;
+}
+function jobsSearchSection(){
+  const name=state.candidate?.profile?.name||'your saved profile';
+  const skillCount=state.candidate?.profile?.skills?.length||0;
+  return `<section class="jobs-search-wrap" aria-label="Job search filters">
+    <form id="search-form" class="jobs-search-row">
+      <div class="pill-input">${icon('search')}<label class="sr-only" for="role-search">Preferred role</label><input id="role-search" name="role" required minlength="2" maxlength="150" value="${esc(state.filters.role)}" placeholder="e.g. Software Developer Intern"></div>
+      <div class="pill-input pill-input-location">${icon('location')}<label class="sr-only" for="location-search">Location filter</label><input id="location-search" name="location" maxlength="150" value="${esc(state.filters.location)}" placeholder="Location or remote"></div>
+      <button class="button jobs-find-btn" type="submit" ${isBusy()?'disabled':''}>${state.busy==='discover'?'<span class="spinner"></span>':''}Find roles</button>
+      <label class="pill-switch" for="entry-only"><input id="entry-only" type="checkbox" name="entry_only" ${state.filters.entry_only?'checked':''}><span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span><span>Early-career only</span></label>
+    </form>
+    <p class="matching-line">Matching with <strong>${esc(name)}</strong> · ${skillCount} ${skillCount===1?'saved skill':'saved skills'}</p>
+  </section>`;
+}
+function jobsTabsSection(list){
+  const isSaved=state.jobsTab==='saved';
+  const sources=state.sources.length&&!isSaved?`<details class="sources-collapse"><summary class="sources-toggle">${icon('layers')}Sources <span class="sources-count">${state.sources.length}</span>${icon('arrow')}</summary><div class="source-status">${state.sources.map(s=>`<span class="source-item ${s.ok?'':'failed'}" title="${esc(s.message)}"><span class="live-dot"></span>${esc(s.board)} · ${s.ok?`${s.count} live roles`:'unavailable'}</span>`).join('')}</div></details>`:'';
+  const countLabel=isSaved?`${list.length} saved ${list.length===1?'role':'roles'}`:`${list.length} relevant ${list.length===1?'role':'roles'}`;
+  const metaRight=!isSaved&&state.fetched?`<span class="results-meta-text">${state.fetchedCount} listings checked · fetched ${timeAgo(state.fetched)}</span>`:'';
+  return `<div class="jobs-results-chrome">
+    <div class="jobs-tabs" role="tablist" aria-label="Job views">
+      <button type="button" role="tab" aria-selected="${!isSaved}" class="jobs-tab ${!isSaved?'active':''}" data-action="jobs-tab" data-tab="all">Browse all</button>
+      <button type="button" role="tab" aria-selected="${isSaved}" class="jobs-tab ${isSaved?'active':''}" data-action="jobs-tab" data-tab="saved">Saved <span class="tab-count-chip">${state.savedJobs.length}</span></button>
+    </div>
+    <div class="results-header"><p class="results-count">${countLabel}</p><div class="results-meta-right">${metaRight}${sources}</div></div>
+  </div>`;
 }
 function jobCard(job){
   const skills=job.matched_skills||[],n=skills.length;
@@ -321,18 +349,24 @@ function jobCard(job){
   </article>`;
 }
 function renderJobs() {
-  const heading=titleBlock('OPPORTUNITIES','Find your next role.','Live company listings, matched to the skills in your resume.');
+  const heading=jobsHero();
   if(!state.candidate) return heading+empty('search','Start with your resume.','Upload your resume so we can connect live job listings with your actual skills and preferred role.','upload','Upload your resume');
   if(!state.candidate.confirmed)return heading+empty('checkCircle','Review your extracted profile first.','Confirm the details before matching jobs or enhancing your resume.','review-profile','Review profile');
-  const search=`<form id="search-form" class="search-bar"><div class="input-wrap">${icon('search')}<label class="sr-only" for="role-search">Preferred role</label><input id="role-search" name="role" required minlength="2" maxlength="150" value="${esc(state.filters.role)}" placeholder="e.g. Software Developer Intern"></div><div class="input-wrap location-input">${icon('location')}<label class="sr-only" for="location-search">Location filter</label><input id="location-search" name="location" maxlength="150" value="${esc(state.filters.location)}" placeholder="Location or remote"></div><button class="button button-primary" type="submit" ${isBusy()?'disabled':''}>${state.busy==='discover'?'<span class="spinner"></span>':icon('search')}Find roles</button><label class="check-label"><input type="checkbox" name="entry_only" ${state.filters.entry_only?'checked':''}>Early-career titles only</label></form>`;
-  const profilebar=`<div class="profile-info-bar"><span>Matching with <strong>${esc(state.candidate.profile.name||'your saved profile')}</strong> · ${state.candidate.profile.skills.length} saved skills</span><button class="button-link" data-action="edit-profile">Edit profile ${icon('arrow')}</button></div>`;
   if(state.busy==='analyse')return heading+loading('Analysing this role.','Gemini is checking the role, tailoring your saved facts, and verifying the wording. This can take a minute or two.',['Read job requirements','Find required skills','Tailor your saved facts','Check every rewrite','Create the PDF']);
-  if(state.busy==='discover')return heading+`<div class="jobs-header">${search}</div>`+loading('Finding published opportunities.','Fetching published listings from your configured company boards. Every result comes from a public career source.',['Fetch live roles','Compare your skills','Rank relevant titles']);
+  const search=jobsSearchSection();
+  if(state.busy==='discover')return heading+search+loading('Finding published opportunities.','Fetching published listings from your configured company boards. Every result comes from a public career source.',['Fetch live roles','Compare your skills','Rank relevant titles']);
   const error=state.error?notice(state.error,'error'):'';
-  if(!state.fetched)return heading+profilebar+`<div class="jobs-header">${search}</div>`+error+empty('briefcase','Search the company boards.','Search your preferred role to fetch live jobs. You can adjust the company boards in your local .env file.','find-jobs','Find matching roles');
-  const header=`<div class="jobs-header">${search}${jobsResultsHeader()}</div>`;
-  if(!state.jobs.length)return heading+profilebar+header+error+empty('search','No roles match these filters.','No listings matched these filters. Try a broader role title, remove the location filter, or change your configured company boards.','reset-filters','Clear filters');
-  return heading+profilebar+header+error+`<div class="job-grid" aria-label="Matching jobs">${state.jobs.map(jobCard).join('')}</div>`;
+  const isSaved=state.jobsTab==='saved';
+  const list=isSaved?state.savedJobs:state.jobs;
+  if(!isSaved&&!state.fetched){
+    return heading+search+jobsTabsSection([])+error+empty('briefcase','Search the company boards.','Search your preferred role to fetch live jobs. You can adjust the company boards in your local .env file.','find-jobs','Find matching roles');
+  }
+  const chrome=jobsTabsSection(list);
+  if(isSaved&&!list.length){
+    return heading+search+chrome+error+empty('bookmark','No saved roles yet.','Bookmark roles while browsing to revisit or analyse them here later.','browse-all','Browse all roles');
+  }
+  if(!list.length)return heading+search+chrome+error+empty('search','No roles match these filters.','No listings matched these filters. Try a broader role title, remove the location filter, or change your configured company boards.','reset-filters','Clear filters');
+  return heading+search+chrome+error+`<div class="job-grid" aria-label="${isSaved?'Saved jobs':'Matching jobs'}">${list.map(jobCard).join('')}</div>`;
 }
 
 function jobDescription(text) {
@@ -604,7 +638,9 @@ document.addEventListener('click',async event=>{
     try{await api('/api/profile',{method:'PUT',body:JSON.stringify({profile:state.candidate.profile,preferred_role:state.candidate.preferred_role,confirm:true,expected_version:state.candidate.profile_version})});state.dirty=false;await refresh();state.busy=null;await discoverJobs();}
     catch(e){toast(e.message,true);}finally{state.busy=null;render();}return;
   }
-  if(action==='find-jobs'){await discoverJobs();return;}
+  if(action==='find-jobs'){state.jobsTab='all';await discoverJobs();return;}
+  if(action==='jobs-tab'){state.jobsTab=button.dataset.tab==='saved'?'saved':'all';render();return;}
+  if(action==='browse-all'){state.jobsTab='all';render();return;}
   if(action==='select-job'){openJobPanel(button.dataset.id,button.closest('.job-card')||button);return;}
   if(action==='close-job-panel'){closeJobPanel(true);return;}
   if(action==='panel-prev'||action==='panel-next'){
