@@ -35,7 +35,7 @@ def create_app(settings=None, ai=None):
     app.state.store = store
     app.state.gemini = gemini
     app.state.ai_lock = asyncio.Lock()
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=['localhost', '127.0.0.1', '[::1]', 'testserver'])
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=['localhost', '127.0.0.1', '[::1]', 'testserver', '*.vercel.app'])
     firebase_enabled = bool(settings.firebase_project_id and settings.firebase_api_key and settings.firebase_auth_domain)
     public_api = {'/api/health', '/api/auth/config'}
 

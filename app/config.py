@@ -1,9 +1,11 @@
 from functools import lru_cache
+import os
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_DATA_DIR = Path('/tmp/careerlens') if os.getenv('VERCEL') == '1' else ROOT / 'data'
 
 
 class Settings(BaseSettings):
@@ -20,7 +22,7 @@ class Settings(BaseSettings):
     firebase_auth_domain: str = ''
     firebase_app_id: str = ''
     firebase_github_enabled: bool = False
-    data_dir: Path = ROOT / 'data'
+    data_dir: Path = DEFAULT_DATA_DIR
 
     def gemini_keys(self):
         values = [self.gemini_api_key, *self.gemini_api_keys.split(',')]
