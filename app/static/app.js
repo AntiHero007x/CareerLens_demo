@@ -46,11 +46,23 @@ const initials = name => name.split(/\s+/).filter(Boolean).slice(0,2).map(s=>s[0
 const percent = score => score?.percentage == null ? 'N/A' : `${Number(score.percentage).toFixed(score.percentage%1 ? 1:0)}%`;
 const tag = (text, type='') => `<span class="skill-tag ${type}">${esc(text)}</span>`;
 const badge = (text, type='') => `<span class="badge ${type?'badge-'+type:''}">${esc(text)}</span>`;
+const companySlug = value => String(value||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 const companyTone = company => {let h=0;for(const ch of String(company||'').trim().toLowerCase())h=(h*31+ch.codePointAt(0))>>>0;return (h%6)+1;};
-const companyMark = company => `<span class="company-mark tone-${companyTone(company)}" aria-hidden="true">${esc((String(company||'').trim()[0]||'?').toUpperCase())}</span>`;
+const jobLogoURL = job => {
+  const url=job?.logo_url||state.logos?.[companySlug(job?.company)]||state.logos?.[companySlug(job?.board)];
+  return url&&String(url).startsWith('/static/logos/')?esc(url):'';
+};
+const companyMark = (company, logoUrl='') => {
+  if(logoUrl) return `<span class="company-mark company-mark-logo" aria-hidden="true"><img src="${logoUrl}" alt="" loading="lazy"></span>`;
+  return `<span class="company-mark tone-${companyTone(company)}" aria-hidden="true">${esc((String(company||'').trim()[0]||'?').toUpperCase())}</span>`;
+};
+const SOURCE_LABELS = {greenhouse:'Greenhouse',lever:'Lever',ashby:'Ashby',workable:'Workable'};
+const sourceLabel = source => SOURCE_LABELS[String(source||'').toLowerCase()]||'';
+const cleanLocation = loc => {const s=String(loc||'').trim();return !s||/^(not specified|location not listed)$/i.test(s)?'':s;};
 const locationType = job => /\bremote\b/i.test(job.location||'')?'Remote':'';
+const isJobSaved = id => state.savedJobs.some(j=>j.id===id);
 let panelTrigger=null;
-const state = {candidate:null,history:[],jobs:[],savedJobs:[],jobsTab:'all',sources:[],fetched:null,fetchedCount:0,panelJobId:null,record:null,
+const state = {candidate:null,history:[],jobs:[],savedJobs:[],jobsTab:'all',logos:{},sources:[],fetched:null,fetchedCount:0,panelJobId:null,record:null,
   tab:'analysis',editing:false,busy:null,error:'',selectedFile:null,uploading:false,configured:false,model:'',scoringVersion:1,
   filters:{role:'Software Developer Intern',location:'',entry_only:false},records:new Map(),receipt:null,
   health:null,dirty:false,loadingStep:0,loadingTimer:null,historyQuery:'',historyStatus:'all'};
@@ -330,21 +342,66 @@ function jobsTabsSection(list){
     <div class="results-header"><p class="results-count">${countLabel}</p><div class="results-meta-right">${metaRight}${sources}</div></div>
   </div>`;
 }
+function overlapRow(n){
+  if(n<1)return '';
+  const tier=n>=5?'Strong overlap':n>=3?'Good overlap':'Some overlap';
+  const filled=Math.min(5,n);
+  const segs=Array.from({length:5},(_,i)=>`<span class="${i<filled?'seg-filled':'seg-empty'}"></span>`).join('');
+  const label=`${tier}, ${n} of your skills appear in this listing`;
+  const countText=`${n} ${n===1?'skill':'skills'}`;
+  return `<div class="job-overlap" aria-label="${esc(label)}"><div class="job-overlap-segs" aria-hidden="true">${segs}</div><p class="job-overlap-text"><strong>${tier}</strong> · ${countText}</p></div>`;
+}
+function cardInnerChips(job){
+  const skills=job.matched_skills||[];
+  const matched=skills.map(s=>({label:s,matched:true}));
+  const fill=skills.length<3
+    ?[job.job_type,locationType(job)]
+        .filter(Boolean)
+        .filter((v,i,arr)=>arr.findIndex(x=>x.toLowerCase()===v.toLowerCase())===i)
+        .filter(v=>!skills.some(s=>s.toLowerCase()===v.toLowerCase()))
+        .map(s=>({label:s,matched:false}))
+    :[];
+  const all=[...matched,...fill];
+  if(!all.length)return '';
+  const shown=all.slice(0,3),more=all.length-shown.length;
+  const chipsHTML=shown.map(c=>c.matched
+    ?`<span class="job-chip job-chip-matched">${icon('check')}<span>${esc(c.label)}</span></span>`
+    :`<span class="job-chip">${esc(c.label)}</span>`).join('');
+  const moreHTML=more>0?`<span class="job-chip job-chip-more">+${more}</span>`:'';
+  return `<div class="job-card-panel">${chipsHTML}${moreHTML}</div>`;
+}
 function jobCard(job){
   const skills=job.matched_skills||[],n=skills.length;
-  const chips=[job.job_type,locationType(job),...skills].filter(Boolean);
-  const shown=chips.slice(0,3),more=chips.length-shown.length;
-  const chipHTML=shown.map(c=>`<span class="chip">${esc(c)}</span>`).join('')+(more>0?`<span class="chip chip-more">+${more}</span>`:'');
-  const matchLine=`${n} of your skills appear in this role`;
+  const saved=isJobSaved(job.id);
+  const src=sourceLabel(job.source);
+  const loc=cleanLocation(job.location);
+  const type=String(job.job_type||'').trim();
   return `<article class="job-card" data-action="select-job" data-id="${esc(job.id)}" tabindex="0" role="button" aria-label="Open details for ${esc(job.title)} at ${esc(job.company)}">
-    <div class="job-card-top">${companyMark(job.company)}${n>0?`<span class="chip-accent">${n} ${n===1?'skill':'skills'} match</span>`:''}</div>
-    <div class="job-card-company"><span class="company-name">${esc(job.company)}</span><span class="job-source">${esc(sectionName(job.source))}</span></div>
-    <h3>${esc(job.title)}</h3>
-    <div class="job-card-chips">${chipHTML}</div>
-    <div class="job-card-divider"></div>
-    <div class="job-card-footer">
-      <div class="job-card-loc"><span class="job-card-location">${icon('pin')}<span>${esc(job.location||'Location not listed')}</span></span><small>${matchLine}</small></div>
-      <button class="button button-primary job-card-analyse" type="button" data-action="analyse-job" data-id="${esc(job.id)}" ${isBusy()?'disabled':''}>Analyse & enhance</button>
+    <div class="job-card-main">
+      <header class="job-card-top">
+        ${companyMark(job.company, jobLogoURL(job))}
+        <div class="job-card-actions">
+          ${src?`<span class="source-chip">${esc(src)}</span>`:''}
+          <button class="job-icon-btn" type="button" data-action="share-job" data-id="${esc(job.id)}" aria-label="Share ${esc(job.title)} at ${esc(job.company)}">${icon('share')}</button>
+          <button class="job-icon-btn job-bookmark-btn ${saved?'is-saved':''}" type="button" data-action="bookmark-job" data-id="${esc(job.id)}" aria-pressed="${saved?'true':'false'}" aria-label="${saved?'Remove saved':'Save'} ${esc(job.title)} at ${esc(job.company)}">${icon(saved?'bookmarkFilled':'bookmark')}</button>
+        </div>
+      </header>
+      <div class="job-card-titles">
+        <p class="company-name">${esc(job.company)}</p>
+        <h3>${esc(job.title)}</h3>
+      </div>
+      ${overlapRow(n)}
+      ${cardInnerChips(job)}
+    </div>
+    <div class="job-card-bottom">
+      <hr class="job-card-divider">
+      <footer class="job-card-footer">
+        <div class="job-card-meta">
+          ${loc?`<span class="job-card-meta-item">${icon('pin')}<span>${esc(loc)}</span></span>`:''}
+          ${type?`<span class="job-card-meta-item">${icon('briefcase')}<span>${esc(type)}</span></span>`:''}
+        </div>
+        <button class="button job-card-analyse" type="button" data-action="analyse-job" data-id="${esc(job.id)}" ${isBusy()?'disabled':''}>Analyse</button>
+      </footer>
     </div>
   </article>`;
 }
@@ -653,7 +710,8 @@ document.addEventListener('click',async event=>{
     return;
   }
   if(action==='analyse-job'){event.stopPropagation();if(state.panelJobId)closeJobPanel(false);await analyseJob(button.dataset.id);return;}
-  if(action==='analyse-job'){await analyseJob(button.dataset.id);return;}
+  if(action==='share-job'){event.stopPropagation();return;}
+  if(action==='bookmark-job'){event.stopPropagation();return;}
   if(action==='prepare-updated'){await analyseJob(state.record.job.id,state.record.id);return;}
   if(action==='edit-profile'){if(isBusy()||state.uploading){toast('Wait for the current operation to finish.');return;}state.editing=true;go('resume');render();return;}
   if(action==='cancel-edit'){state.editing=false;state.dirty=false;render();return;}
