@@ -583,6 +583,7 @@ input:focus,textarea:focus,select:focus{outline:0;border-color:var(--accent);box
 
 /* Slide-over detail panel: 640px floating panel, 12px inset, 24px radius */
 html.panel-open,html.panel-open body{overflow:hidden}
+html.panel-open .toast-region{bottom:84px}
 .job-panel-layer{position:fixed;inset:0;z-index:70}
 .job-panel-backdrop{position:absolute;inset:0;background:rgba(11,21,25,.32);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 .job-panel{position:fixed;top:12px;right:12px;bottom:12px;z-index:1;display:flex;flex-direction:column;width:640px;max-width:calc(100vw - 24px);background:var(--surface);border:1px solid var(--border);border-radius:24px;box-shadow:0 24px 64px -12px rgba(11,21,25,.18),0 8px 24px -8px rgba(11,21,25,.08);overflow:hidden;animation:job-panel-in 200ms cubic-bezier(0.2,0,0,1)}
