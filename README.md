@@ -1,6 +1,6 @@
 # CareerLens
 
-A single-user, local career workspace built with FastAPI, SQLite, vanilla HTML/CSS/JavaScript, locally bundled Mozilla PDF.js, Google's official `google-genai` SDK, and ReportLab. Upload a PDF, discover actual published jobs, prepare a fact-grounded resume for one role, compare required-skill coverage, and save every version.
+A private career workspace built with FastAPI, SQLite, vanilla HTML/CSS/JavaScript, locally bundled Mozilla PDF.js, Google's official `google-genai` SDK, and ReportLab. Upload a PDF, discover published jobs, prepare a fact-grounded resume for one role, compare required-skill coverage, and save every version.
 
 ## Run locally
 
@@ -17,7 +17,7 @@ python -m pip install -r requirements.txt
 cp -n .env.example .env
 ```
 
-Edit `.env` locally:
+For local development, configure the server-side Gemini integration and job sources in `.env`:
 
 ```dotenv
 GEMINI_API_KEY=your_key_here
@@ -29,7 +29,7 @@ WORKABLE_BOARDS=hsi-1
 DATA_DIR=./data
 ```
 
-Keep your API key in the local, ignored `.env` file. Never put credentials in frontend JavaScript or commit `.env`.
+The Gemini key is read by the Python server and is never entered in the app or sent to browser JavaScript. Keep `.env` private and out of Git. On Vercel, configure the Gemini key and model in the project's environment variables.
 
 Start the app:
 
@@ -37,11 +37,11 @@ Start the app:
 .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open **http://127.0.0.1:8000**. API documentation is at **http://127.0.0.1:8000/api/docs**. Keep the server bound to loopback; this MVP has no authentication. Use `--reload` during development if desired. Restart after changing `.env`.
+Open **http://127.0.0.1:8000**. API documentation is at **http://127.0.0.1:8000/api/docs**. Use `--reload` during development if desired. Restart after changing `.env`.
 
 ### Vercel demo
 
-Vercel detects the FastAPI app from the root `index.py`. For demo deployments, the app uses `/tmp/careerlens` for SQLite and resume files because function storage is temporary; data can reset when the function restarts. Do not use that deployment for persistent personal resume data.
+Vercel detects the FastAPI app from the root `index.py`. Signed-in accounts use private Vercel Blob snapshots for the SQLite workspace, original PDFs, and generated resumes; function-local files are only a working copy. Firebase Authentication and the private Blob store must be configured for account-specific durable storage.
 
 ## Use the workspace
 
@@ -50,10 +50,10 @@ Vercel detects the FastAPI app from the root `index.py`. For demo deployments, t
 3. **Find jobs** fetches published listings from the configured company boards. Search by role, optionally filter by location or early-career titles, and inspect a listing in the split view.
 4. **Analyse & enhance** extracts evidenced requirements, tailors the saved facts, independently verifies proposed rewrites, generates a PDF, and saves a new job-specific record. This can take a minute or two.
 5. Inspect **Role analysis**, **Resume comparison**, **Skill coverage**, and both actual PDF previews. Download the tailored PDF, or export it as Word (.docx) or plain text (.txt). Open the original employer posting from a job card, the job detail view, the role workspace, or the history table.
-6. In **Review application**, answer the local review questions and optionally run a **simulated submission**. The local test receiver stores the answers and a receipt. **No employer receives this test.** Use the employer's original link to apply manually.
+6. In **Review application**, answer the application-preparation questions and optionally save a **simulated submission**. This records a receipt inside CareerLens; **no employer receives it**. Use the employer's original link to apply manually.
 7. Reopen any saved assessment from **Application history**. Filter saved work by role, company, location, or status. Older profiles, job descriptions, assessments, answers, and PDFs remain associated with their own records, including after restarting the server or replacing the main resume.
 
-Small workspace helpers: the header shows whether the Gemini key is ready (click it for key count, model, and setup steps). In **My resume**, use the copy buttons for email, phone, and links, and check the saved/unsaved status while editing the profile.
+In **My resume**, use the copy buttons for email, phone, and links, and check the saved/unsaved status while editing the profile. Gemini processing is configured by the server; there are no in-app key controls.
 
 ## Configure real public sources
 
@@ -66,7 +66,7 @@ There are four adapters, with no scraping service or extra API keys:
 
 Use **board identifiers**, not full URLs. Comma-separated values add companies; an empty value disables that provider. For example, `GREENHOUSE_BOARDS=stripe` and `LEVER_BOARDS=` fetch only Stripe's Greenhouse board. Board ownership and identifiers can change. A source's status and live listing count appear beside the results; unavailable boards never turn into invented listings.
 
-The defaults were checked during development. They are examples of actual public employers, not a promise of internships, freshers' eligibility, specific locations, or permanent availability. The sources are fetched again on every search. Duplicate links are removed while preserving job identifiers in query strings such as `gh_jid`.
+The defaults are examples of public employer boards, not a promise of internships, entry-level eligibility, specific locations, or permanent availability. Results are cached briefly to make repeat searches faster. Duplicate links are removed while preserving job identifiers in query strings such as `gh_jid`.
 
 Ranking uses role-title words, a small transparent role synonym map, the number of candidate skills appearing in the description, and early-career title signals. It is a deterministic discovery heuristic, **not a fit percentage**. The interface explains the actual signals. At most 10 matching jobs are returned. A broader search or different companies may be necessary when no suitable roles exist.
 
@@ -111,7 +111,7 @@ FIREBASE_PROJECT_ID=your-project
 FIREBASE_APP_ID=1:...:web:...
 ```
 
-When these values are set, the app shows a **Continue with Google** screen. To also show **Continue with GitHub**, set `FIREBASE_GITHUB_ENABLED=true` in `.env` after you enable GitHub in Firebase. The browser gets a Firebase ID token, and the local server checks that token on every `/api/` request. `/api/health` and `/api/auth/config` stay public. When the values are blank, the app works as before with no sign-in. The Firebase JavaScript SDK is bundled locally under `app/static/vendor/firebase/`; no CDN is used. Sign-in only controls access to the local workspace. Data stays in the same local SQLite database and `data/` folder.
+When these values are set, the app shows a **Continue with Google** screen. To also show **Continue with GitHub**, set `FIREBASE_GITHUB_ENABLED=true` in `.env` after you enable GitHub in Firebase. The browser gets a Firebase ID token, and the server checks it on every `/api/` request. `/api/health` and `/api/auth/config` stay public. When the values are blank, sign-in is disabled (for local development only). The Firebase JavaScript SDK is bundled locally under `app/static/vendor/firebase/`; no CDN is used. Each signed-in account has a separate private workspace. On Vercel, the workspace is stored in private Blob snapshots; locally, it is stored under `DATA_DIR`.
 
 ## Project layout
 
@@ -126,6 +126,7 @@ app/
     scoring.py             Deterministic skill coverage and readability checks
     pdf.py                 Portable, text-extractable ReportLab PDFs
     store.py               SQLite persistence and immutable assessment snapshots
+    persistence.py         Private per-account Vercel Blob snapshots
     export.py             Plain text and minimal Word (.docx) resume export
   sources/
     greenhouse.py          Greenhouse public Job Board adapter
@@ -146,9 +147,9 @@ Generated PDFs use a consistent single-column A4 template: **DejaVu Sans**, 10.2
 
 ## Local storage and security
 
-`DATA_DIR` is created automatically. SQLite stores structured profile data, listings, per-job snapshots, coverage, changes, timestamps, and local simulation answers. Uploaded PDFs and generated resumes are separate files under `uploads/` and `resumes/`; file contents are never stored in SQLite. The data directory, test outputs, `.env` and virtual environment are ignored by Git. Uploaded file paths use generated IDs instead of user filenames.
+`DATA_DIR` is created automatically. SQLite stores structured profile data, listings, per-job snapshots, coverage, changes, timestamps, and simulation receipts. Uploaded PDFs and generated resumes are separate files under `uploads/` and `resumes/`; file contents are never stored in SQLite. On Vercel, each signed-in user's SQLite database and files are saved together in a private Blob snapshot and restored for each request. The app uses short-lived per-account locks to avoid overlapping requests overwriting each other's changes. The data directory, test outputs, `.env` and virtual environment are ignored by Git. Uploaded file paths use generated IDs instead of user filenames.
 
-Resumes are sent to Google's Gemini API for extraction; structured profile and job data are sent for analysis, tailoring and verification. Data is not sent to employers. API keys stay in the Python backend, are not included in API responses, and are not printed in application errors. Cross-origin writes are rejected, allowed hosts are limited to localhost, and external content is rendered as escaped text. There are no CDN dependencies, analytics, remote fonts, background job fetches, authentication, payments, or deployment infrastructure.
+Resumes are sent to Google's Gemini API for extraction; structured profile and job data are sent for analysis, tailoring and verification. Data is not sent to employers. Gemini credentials stay in server configuration, are not included in API responses, and are not printed in application errors. Cross-origin writes are rejected and external content is rendered as escaped text. PDF rendering assets are bundled locally; no analytics or remote fonts are used.
 
 ## Tests and live verification
 
@@ -169,9 +170,9 @@ It checks native PDF extraction, live discovery, real Gemini analysis/tailoring,
 
 ## Troubleshooting
 
-- **Key rejected:** replace `GEMINI_API_KEY`, check project/API permissions in AI Studio, and restart.
+- **Resume analysis unavailable:** the operator should check the server's Gemini configuration, model access and quota. Retry after the service is available.
 - **Quota or billing error:** check your project's rate limits and available credits in AI Studio. This does not erase saved work.
-- **Model unavailable:** change `GEMINI_MODEL` to a PDF-capable model available to your project and restart.
+- **Model unavailable:** the operator should select a PDF-capable model available to the configured project.
 - **Unreadable or locked PDF:** export an unlocked PDF. Scans can be interpreted by Gemini, but local extractability may still be flagged for review.
 - **No jobs:** broaden the title, remove filters, or configure different supported company boards. The app searches those boards, not the entire web.
 - **Port occupied:** use `--port 8002`, then open that port's localhost address.

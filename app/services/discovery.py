@@ -7,12 +7,43 @@ from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
 from app.services.scoring import contains_skill
 from app.sources import ashby, greenhouse, lever, workable
 
-STOP = {'a', 'an', 'and', 'the', 'for', 'of', 'in', 'intern', 'internship', 'junior', 'entry', 'level', 'fresher'}
+BOARD_CACHE_TTL = 90
+_BOARD_CACHE = {}
+
+STOP = {'a', 'an', 'and', 'the', 'for', 'of', 'in', 'at', 'to', 'with', 'senior', 'staff', 'principal'}
 EXPANSIONS = {'developer': {'developer', 'engineer', 'engineering'},
               'engineer': {'developer', 'engineer', 'engineering'},
-              'software': {'software', 'backend', 'frontend', 'fullstack', 'full-stack'},
+              'engineering': {'developer', 'engineer', 'engineering'},
+              'software': {'software', 'backend', 'frontend', 'fullstack', 'full-stack', 'swe', 'sde'},
+              'swe': {'software', 'engineer', 'developer', 'swe', 'sde'},
+              'sde': {'software', 'engineer', 'developer', 'swe', 'sde'},
+              'backend': {'backend', 'back-end', 'server', 'software'},
+              'back-end': {'backend', 'back-end', 'back', 'end', 'server', 'software'},
+              'frontend': {'frontend', 'front-end', 'ui', 'software'},
+              'front-end': {'frontend', 'front-end', 'front', 'end', 'ui', 'software'},
+              'qa': {'qa', 'quality', 'assurance', 'test', 'testing'},
+              'tester': {'tester', 'test', 'testing', 'qa', 'quality'},
+              'analyst': {'analyst', 'analytics'},
+              'designer': {'designer', 'design'},
+              'design': {'designer', 'design'},
+              'scientist': {'scientist', 'science'},
+              'science': {'scientist', 'science'},
+              'manager': {'manager', 'management'},
+              'management': {'manager', 'management'},
+              'consultant': {'consultant', 'consulting'},
+              'consulting': {'consultant', 'consulting'},
+              'devops': {'devops', 'platform', 'infrastructure', 'reliability', 'sre'},
+              'sre': {'devops', 'platform', 'infrastructure', 'reliability', 'sre'},
+              'intern': {'intern', 'internship'},
+              'internship': {'intern', 'internship'},
+              'junior': {'junior', 'entry', 'graduate', 'new', 'grad'},
+              'entry': {'entry', 'junior', 'graduate', 'new', 'grad', 'entry-level'},
+              'entry-level': {'entry', 'junior', 'graduate', 'new', 'grad', 'entry-level'},
+              'fresher': {'fresher', 'entry', 'junior', 'graduate'},
               'ai': {'ai', 'machine', 'learning', 'ml', 'intelligence'},
-              'ml': {'ai', 'machine', 'learning', 'ml'}}
+              'ml': {'ai', 'machine', 'learning', 'ml'},
+              'machine': {'machine', 'ai', 'ml'},
+              'learning': {'learning', 'ai', 'ml'}}
 
 
 # Groups of equivalent location names. A query part that matches any variant
@@ -81,17 +112,24 @@ def has_us_state(location, normalized_text=None):
 def location_matches(location, query):
     raw = str(location or '')
     text = normalize_location(raw)
-    parts = [p.strip() for p in re.split(r'[,/|;]|\bor\b', str(query or ''), flags=re.I) if p.strip()]
+    # OR is also the normal postal abbreviation for Oregon ("Portland, OR").
+    parts = [p.strip() for p in re.split(r'[,/|;]', str(query or '')) if p.strip()]
     if not parts:
         return True
     for part in parts:
         normalized = normalize_location(part)
         if not normalized:
             continue
-        variants = (normalized,)
-        group = next((name for name, names in LOCATION_GROUPS if normalized in names), None)
-        if group:
-            variants = dict(LOCATION_GROUPS)[group]
+        aliases = {'nyc': ('nyc', 'new york city'), 'new york city': ('new york city', 'nyc'),
+                   'bangalore': ('bangalore', 'bengaluru'), 'bengaluru': ('bengaluru', 'bangalore'),
+                   'mumbai': ('mumbai', 'bombay'), 'bombay': ('bombay', 'mumbai')}
+        variants = aliases.get(normalized, (normalized,))
+        group = next(((name, names) for name, names in LOCATION_GROUPS if normalized in names), None)
+        broad_aliases = US_STATE_ABBRS | {'uk', 'usa', 'us', 'u s', 'u s a', 'america', 'uae'}
+        if group and (normalized == group[0] or normalized in broad_aliases):
+            variants = group[1]
+        elif group and group[0] == 'san francisco' and normalized in {'sf', 'bay area'}:
+            variants = group[1]
         for variant in variants:
             if has_word(text, variant):
                 return True
@@ -102,15 +140,29 @@ def location_matches(location, query):
 
 def role_terms(role):
     terms = set()
-    for token in re.findall(r'[a-z0-9+#-]+', role.lower()):
+    tokens = re.findall(r'[a-z0-9+#-]+', role.lower())
+    for token in tokens:
         if token not in STOP:
             terms.update(EXPANSIONS.get(token, {token}))
+    phrases = ' '.join(tokens)
+    if re.search(r'\bfront[-\s]+end\b', phrases):
+        terms.update(EXPANSIONS['frontend'])
+    if re.search(r'\bback[-\s]+end\b', phrases):
+        terms.update(EXPANSIONS['backend'])
+    if re.search(r'\bfull[-\s]+stack\b', phrases):
+        terms.update({'fullstack', 'full-stack', 'software'})
+    if re.search(r'\bartificial\s+intelligence\b', phrases):
+        terms.update(EXPANSIONS['ai'])
     return terms
 
 
 def rank_jobs(jobs, profile, role, location='', entry_only=False):
     terms = role_terms(role)
     early_search = bool(re.search(r'\b(intern|internship|graduate|junior|entry|fresher)\b', role, re.I))
+    core_tokens = [token for token in re.findall(r'[a-z0-9+#-]+', role.lower())
+                   if token not in STOP and token not in {'intern', 'internship', 'graduate', 'junior', 'entry', 'fresher', 'level'}]
+    core_terms = role_terms(' '.join(core_tokens))
+    senior_search = bool(re.search(r'\b(senior|staff|principal)\b', role, re.I))
     scored, seen, content_seen = [], set(), set()
     for job in jobs:
         url = urlsplit(job.url)
@@ -128,10 +180,25 @@ def rank_jobs(jobs, profile, role, location='', entry_only=False):
         content_seen.add(fingerprint)
         title_tokens = set(re.findall(r'[a-z0-9+#-]+', job.title.lower()))
         overlap = terms & title_tokens
-        entry = bool(re.search(r'\b(intern|internship|graduate|junior|entry.level|new.grad|early.career)\b', job.title, re.I))
+        core_overlap = core_terms & title_tokens
+        entry = bool(re.search(r'\b(intern|internship|graduate|junior|entry.level|new.grad|early.career)\b',
+                               f'{job.title} {job.job_type}', re.I))
+        if entry and early_search:
+            overlap.update(terms & {'intern', 'internship', 'graduate', 'junior', 'entry', 'entry-level', 'fresher', 'new', 'grad'})
         if terms and not overlap:
             continue
-        if entry_only and not entry:
+        # Two-word role queries must match both role dimensions (including
+        # synonyms), preventing "software engineer" from returning unrelated
+        # software analyst titles that share only the word software.
+        acronym_match = bool(({'swe', 'sde'} & title_tokens) and
+                             re.search(r'\bsoftware\b', role, re.I) and
+                             re.search(r'\b(developer|engineer|engineering)\b', role, re.I))
+        if core_terms and len(core_overlap) < min(2, len(core_tokens)) and not acronym_match:
+            continue
+        if (entry_only or early_search) and not entry:
+            continue
+        senior = bool(re.search(r'\b(senior|staff|principal)\b', job.title, re.I))
+        if senior_search and not senior:
             continue
         if location and not location_matches(job.location, location):
             continue
@@ -142,11 +209,10 @@ def rank_jobs(jobs, profile, role, location='', entry_only=False):
             job.match_reasons.append(f'{len(matches)} of your saved skills appear in this listing')
         if entry:
             job.match_reasons.append('Early-career title')
-        senior = bool(re.search(r'\b(senior|staff|principal|lead|manager|director)\b', job.title, re.I))
-        if early_search and senior:
+        if early_search and re.search(r'\b(senior|staff|principal|lead|manager|director)\b', job.title, re.I):
             job.match_reasons.append('Senior title: review experience requirements')
         score = len(overlap) * 5 + len(matches) * 2 + (12 if entry and early_search else 4 if entry else 0)
-        if early_search and senior:
+        if early_search and re.search(r'\b(senior|staff|principal|lead|manager|director)\b', job.title, re.I):
             score -= 14
         scored.append((score, job.title, job))
     scored.sort(key=lambda row: (-row[0], row[1]))
@@ -163,8 +229,24 @@ async def discover(settings, profile, request):
             if not re.fullmatch(r'[A-Za-z0-9_-]{1,100}', board):
                 continue
             sources.append((name, board, adapter))
-    async with httpx.AsyncClient(timeout=25, follow_redirects=True, headers={'User-Agent': 'CareerLens-Local/1.0'}) as client:
-        results = await asyncio.gather(*(adapter.fetch(client, board) for _, board, adapter in sources), return_exceptions=True)
+    async with httpx.AsyncClient(timeout=httpx.Timeout(12, connect=4), follow_redirects=True,
+                                 headers={'User-Agent': 'CareerLens/1.0'}) as client:
+        async def fetch_cached(name, board, adapter):
+            key = (name, board.casefold(), adapter.fetch)
+            cached = _BOARD_CACHE.get(key)
+            if cached and cached[0] > asyncio.get_running_loop().time():
+                return [job.model_copy(deep=True) for job in cached[1]]
+            result = await adapter.fetch(client, board)
+            _BOARD_CACHE[key] = (asyncio.get_running_loop().time() + BOARD_CACHE_TTL,
+                                 [job.model_copy(deep=True) for job in result])
+            expired = [item for item, value in _BOARD_CACHE.items()
+                       if value[0] <= asyncio.get_running_loop().time()]
+            for item in expired:
+                _BOARD_CACHE.pop(item, None)
+            return result
+
+        results = await asyncio.gather(*(fetch_cached(name, board, adapter)
+                                         for name, board, adapter in sources), return_exceptions=True)
     jobs, statuses = [], []
     for (name, board, _), result in zip(sources, results):
         if isinstance(result, Exception):
